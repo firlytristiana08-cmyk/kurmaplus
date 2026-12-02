@@ -10,6 +10,7 @@
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { Pool, type PoolClient, types } from "pg";
+import { pilihFotoVarian } from "../foto-varian";
 import { denganVersi } from "../foto-versi";
 import { ensureRuntimeEnv, hyperdriveConnectionString } from "./cf-env";
 import { MIGRASI } from "./migrasi";
@@ -725,6 +726,93 @@ export async function productSoldCounts(): Promise<Map<number, number>> {
     [],
   );
   return new Map(rows.map((row) => [row.product_id, Number(row.sold)]));
+}
+
+/** Satu card katalog: satu varian, foto sudah dipilih (foto varian atau null). */
+export interface KartuKatalog {
+  productId: number;
+  productName: string;
+  slug: string;
+  isBestSeller: boolean;
+  variantId: number;
+  label: string;
+  weightGrams: number;
+  priceIdr: number;
+  stock: number;
+  /** null = varian ini belum punya foto; card menampilkan placeholder. */
+  foto: { id: number; versi: number } | null;
+  sold: number;
+}
+
+/**
+ * Data untuk card katalog: satu baris per varian AKTIF, lengkap dengan foto
+ * yang sudah dipilihkan.
+ *
+ * Kenapa dipisah dari listProducts(): halaman produk butuh galeri foto produk,
+ * sedangkan katalog butuh satu foto per varian. Menyatukannya membuat kedua
+ * pemanggil menerima data yang setengah tidak terpakai.
+ *
+ * Hanya varian aktif yang dikembalikan. Varian nonaktif sengaja disembunyikan
+ * dari katalog (pemilik toko menonaktifkannya berarti tidak dijual), tetapi
+ * varian berstok 0 TETAP tampil supaya pembeli tahu produknya ada.
+ */
+export async function kartuKatalog(): Promise<KartuKatalog[]> {
+  const db = await getDb();
+  const rows = await db.all<{
+    product_id: number;
+    product_name: string;
+    slug: string;
+    is_best_seller: number;
+    variant_id: number;
+    label: string;
+    weight_grams: number;
+    price_idr: number;
+    stock: number;
+  }>(
+    "SELECT p.id AS product_id, p.name AS product_name, p.slug, p.is_best_seller, v.id AS variant_id, v.label, v.weight_grams, v.price_idr, v.stock FROM variants v JOIN products p ON p.id = v.product_id WHERE p.is_active = 1 AND v.is_active = 1 ORDER BY p.sort_order, p.id, v.weight_grams",
+  );
+  if (rows.length === 0) return [];
+
+  const photoRows = await denganKolomVersi((sebutVersi) =>
+    db.all<{
+      id: number;
+      product_id: number;
+      variant_id: number | null;
+      sort_order: number;
+      version: number | null;
+    }>(
+      sebutVersi
+        ? "SELECT id, product_id, variant_id, sort_order, version FROM product_photos ORDER BY product_id, sort_order, id"
+        : "SELECT id, product_id, variant_id, sort_order FROM product_photos ORDER BY product_id, sort_order, id",
+    ),
+  );
+
+  const sold = await productSoldCounts();
+
+  return rows.map((row) => {
+    const fotoBaris = photoRows
+      .filter((photo) => photo.product_id === row.product_id)
+      .map((photo) => ({
+        id: photo.id,
+        variantId: photo.variant_id,
+        sortOrder: photo.sort_order,
+      }));
+    const dipilih = pilihFotoVarian(row.variant_id, fotoBaris);
+    const versiFoto = dipilih ? photoRows.find((p) => p.id === dipilih.id)?.version : null;
+    return {
+      productId: row.product_id,
+      productName: row.product_name,
+      slug: row.slug,
+      isBestSeller: row.is_best_seller === 1,
+      variantId: row.variant_id,
+      label: row.label,
+      weightGrams: row.weight_grams,
+      priceIdr: row.price_idr,
+      stock: row.stock,
+      foto: dipilih ? { id: dipilih.id, versi: versiFoto ?? 1 } : null,
+      sold: sold.get(row.product_id) ?? 0,
+    };
+  });
 }
 
 export async function getProductBySlug(slug: string): Promise<ProductView | null> {

@@ -37,8 +37,8 @@ export const load: PageServerLoad = async ({ cookies, params }) => {
   if (!product) {
     throw redirect(303, "/admin/produk");
   }
-  const photos = await db.all<{ id: number; sort_order: number }>(
-    "SELECT id, sort_order FROM product_photos WHERE product_id = ? ORDER BY sort_order, id",
+  const photos = await db.all<{ id: number; sort_order: number; variant_id: number | null }>(
+    "SELECT id, sort_order, variant_id FROM product_photos WHERE product_id = ? ORDER BY variant_id, sort_order, id",
     [productId],
   );
   const variants = await db.all<{
@@ -58,7 +58,11 @@ export const load: PageServerLoad = async ({ cookies, params }) => {
   );
   return {
     product,
-    photos: photos.map((photo) => ({ id: photo.id, src: `/api/foto/${photo.id}?w=600` })),
+    photos: photos.map((photo) => ({
+      id: photo.id,
+      src: `/api/foto/${photo.id}?w=600`,
+      variantId: photo.variant_id,
+    })),
     variants,
     threshold: Number(settings.low_stock_threshold ?? "10"),
     isDev: import.meta.env.DEV,
@@ -101,7 +105,19 @@ export const actions: Actions = {
       .getAll("photos")
       .map((v) => parsePhotoInput(String(v ?? "")))
       .filter((photo) => photo.lg !== "");
-    const result = await adminAddProductPhotos(Number(params.id), photos, session.email);
+    // Kosong = foto produk. Terisi = foto varian itu (tampil di card katalog).
+    const variantRaw = String(form.get("variant_id") ?? "").trim();
+    const variantId = variantRaw === "" ? null : Number(variantRaw);
+    if (variantId !== null && !Number.isInteger(variantId)) {
+      return fail(400, { message: "Varian tidak sah." });
+    }
+    const result = await adminAddProductPhotos(
+      Number(params.id),
+      photos,
+      session.email,
+      new Date(),
+      variantId,
+    );
     if (!result.ok) return fail(400, { message: result.error });
     return { saved: true };
   },

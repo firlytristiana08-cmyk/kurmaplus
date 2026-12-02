@@ -295,4 +295,13 @@ WHERE key = 'shipping_info_text'`,
       `ALTER TABLE product_photos ADD COLUMN version INTEGER NOT NULL DEFAULT 1`,
     ],
   },
+  {
+    name: "0013_photo_variant.sql",
+    statements: [
+      `ALTER TABLE product_photos ADD COLUMN variant_id INTEGER REFERENCES variants(id)`,
+      `CREATE INDEX IF NOT EXISTS idx_product_photos_variant
+  ON product_photos(variant_id)
+  WHERE variant_id IS NOT NULL`,
+    ],
+  },
 ];
