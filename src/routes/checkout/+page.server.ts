@@ -18,6 +18,7 @@ import {
   isServiceCity,
   JABODETABEK_CITIES,
 } from "#lib/server/geo";
+import { sudahPenuh } from "#lib/server/rate-limit";
 import {
   type DeliveryOption,
   isDeliverableDate,
@@ -63,18 +64,13 @@ export const load = async ({ url }): Promise<CheckoutData> => {
   };
 };
 
-// Pembatasan per IP (FR-10): sederhana per proses; di Cloudflare diganti
-// pembatasan berbasis Workers setelah deployment.
-const recentOrdersByIp = new Map<string, number[]>();
+// Pembatasan per IP (FR-10). Logikanya dipindah ke #lib/server/rate-limit
+// agar halaman pesanan memakai batas yang sama; perilaku di sini tidak berubah.
 const ORDER_LIMIT = 5;
 const ORDER_WINDOW_MS = 60 * 60 * 1000;
 
 function isRateLimited(ip: string, now: Date): boolean {
-  const recent = (recentOrdersByIp.get(ip) ?? []).filter(
-    (at) => now.getTime() - at < ORDER_WINDOW_MS,
-  );
-  recentOrdersByIp.set(ip, recent);
-  return recent.length >= ORDER_LIMIT;
+  return sudahPenuh(`pesanan:${ip}`, now, { maks: ORDER_LIMIT, jendelaMs: ORDER_WINDOW_MS });
 }
 
 export const actions: Actions = {

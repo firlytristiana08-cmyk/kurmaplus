@@ -28,5 +28,38 @@ export const handle: Handle = async ({ event, resolve }) => {
       maxAge: 60 * 60 * 8,
     });
   }
-  return resolve(event);
+  const response = await resolve(event);
+  // Header keamanan untuk SEMUA respons.
+  //
+  // Tanpa ini situs bisa di-embed di iframe milik domain lain (clickjacking:
+  // tombol "Bayar" palsu di atas halaman kita) dan tidak ada lapisan kedua
+  // bila suatu saat muncul celah XSS.
+  //
+  // CSP sengaja TIDAK memakai nonce/hash: SvelteKit menyisipkan skrip inline
+  // untuk hidrasi dan data halaman, jadi `'unsafe-inline'` pada script tidak
+  // bisa dihindari tanpa membongkar alur render. Yang tetap ditutup adalah
+  // yang paling berbahaya di sini: framing, sniffing tipe, dan kebocoran
+  // referrer. Nilai ini dipilih agar tidak ada yang rusak — bukan sebagai
+  // nilai CSP paling ketat yang mungkin.
+  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  response.headers.set(
+    "Content-Security-Policy",
+    [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
+      // Foto produk dilayani sebagai data: URI dari /api/foto.
+      "img-src 'self' data: blob:",
+      "font-src 'self'",
+      "connect-src 'self'",
+      // Peta Leaflet memuat tile dari domain luar.
+      "frame-src 'self'",
+      "form-action 'self' https://checkout.doku.com",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+    ].join("; "),
+  );
+  return response;
 };
