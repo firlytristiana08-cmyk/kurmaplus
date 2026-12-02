@@ -40,7 +40,7 @@ const SANDBOX_BASE_URL = "https://api-sandbox.doku.com";
 // - `DOKU_ENV` kosong → aman untuk pengembangan lokal/Vercel lama: perilaku
 //   lama dipertahankan, KECUALI host produksi yang dikenal (lihat
 //   PRODUCTION_HOSTS) — di sana tetap wajib eksplisit.
-const PRODUCTION_HOSTS = ["kurmaplus.hasbidiqi16.workers.dev"];
+const PRODUCTION_HOSTS = ["kurmaplus.com", "kurmaplus.hasbidiqi16.workers.dev"];
 
 function isProductionContext(env: Record<string, string | undefined>): boolean {
   const declared = (env.DOKU_ENV ?? "").trim().toLowerCase();

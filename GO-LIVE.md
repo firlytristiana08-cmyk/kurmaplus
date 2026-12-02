@@ -13,7 +13,7 @@ Status terakhir diperiksa: 22 November 2026.
 
 | Hal | Keadaan |
 |---|---|
-| Aplikasi produksi | Worker `kurmaplus` → `https://kurmaplus.hasbidiqi16.workers.dev` |
+| Aplikasi produksi | Worker `kurmaplus` → `https://kurmaplus.com` |
 | Database | Supabase `dmwtrtcehxjcweoanbsx` lewat Hyperdrive `HYPERDRIVE` |
 | Katalog & pesanan | Stabil (pool `pg` per pakai, gagal koneksi tidak dikunci) |
 | Login admin | 1 email terdaftar di `admin_users`: `hasbidiqi16@gmail.com` |
@@ -50,9 +50,10 @@ Bukan rahasia — sudah ada di `wrangler.jsonc`: `SUPABASE_URL`,
    (bukan sandbox).
 2. **Settings → Payment Settings** — untuk **setiap** metode yang dijual,
    set Payment Notification URL:
-   `https://kurmaplus.hasbidiqi16.workers.dev/api/webhook/doku`
+   `https://kurmaplus.com/api/webhook/doku`
 3. **Settings → Checkout Page → System Settings → Whitelist Domain** —
-   daftarkan `kurmaplus.hasbidiqi16.workers.dev` (dan custom domain nanti).
+   daftarkan `kurmaplus.com` (biarkan `kurmaplus.hasbidiqi16.workers.dev`
+   tetap terdaftar selama worker lama masih hidup).
 4. Aktifkan metode pembayaran yang dipakai (QRIS, Virtual Account, e-Wallet).
 5. Opsional: **Settings → Accept Payments → Checkout Appearance → Expired
    Settings** → nyalakan Expired Notification ke URL yang sama.
@@ -206,3 +207,25 @@ Migrasi `0010_product_photos.sql` menyalin kolom `photo`/`photo_2`/`photo_3`
 ke tabel galeri. Penjaganya memeriksa **slot yang sama** (`product_id` +
 `sort_order`), bukan sekadar "produk sudah punya foto" — bentuk kedua membuat
 hanya foto pertama yang tersalin. Berkas ini kini aman dijalankan berulang.
+
+## 8. Domain resmi: kurmaplus.com
+
+`PUBLIC_BASE_URL` di `wrangler.jsonc` **wajib** berisi domain yang benar-benar
+dipakai pembeli. Nilai itu dikirim ke DOKU sebagai `callback_url` di SETIAP
+transaksi; salah di sini berarti pembeli yang sudah membayar dikembalikan ke
+alamat lain.
+
+**Mengubahnya di dashboard Cloudflare TIDAK cukup.** `wrangler deploy` menimpa
+seluruh variabel non-rahasia dengan isi blok `vars`, jadi perubahan dashboard
+akan hilang pada build berikutnya. Ubah di repo. Dijaga
+`wrangler-config.test.ts` — nilainya diuji, bukan diingat.
+
+Akibat nyata bila terlewat: 23 Nov 2026 domain pindah ke `kurmaplus.com`
+sementara nilai ini masih `kurmaplus.hasbidiqi16.workers.dev`. Selama worker
+lama hidup, pembeli hanya "salah tempat" (masih mendarat di situs yang sama).
+Begitu worker lama dihapus, callback-nya mati total.
+
+`PRODUCTION_HOSTS` di `doku.ts` dan `doku-diag.ts` juga memuat domain resmi.
+Daftar ini hanya dipakai bila `DOKU_BASE_URL` kosong; karena di produksi
+nilainya terisi, daftar itu adalah jaring pengaman cadangan — bukan penghalang.
+Keduanya harus diubah bersamaan.
