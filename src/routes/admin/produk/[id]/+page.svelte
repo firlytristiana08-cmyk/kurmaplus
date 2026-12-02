@@ -77,6 +77,22 @@
 				}
 			}}
 		>
+			<!-- Foto bisa milik PRODUK (hanya untuk galeri halaman produk) atau
+			     milik VARIAN tertentu (tampil di card katalog varian itu). Foto
+			     produk tidak dipakai card katalog. -->
+			<div class="field">
+				<label for="foto-varian">Foto untuk</label>
+				<select id="foto-varian" name="variant_id">
+					<option value="">Produk (galeri)</option>
+					{#each data.variants as variant (variant.id)}
+						<option value={variant.id}>{variant.label}</option>
+					{/each}
+				</select>
+				<p class="hint">
+					Pilih varian agar foto muncul di card katalog ukuran itu. Foto produk hanya tampil di
+					halaman produk; card katalog varian yang belum punya foto menampilkan "Belum ada foto".
+				</p>
+			</div>
 			<PhotoPicker bind:photos />
 			{#each photos as photo, index (index)}
 				<input type="hidden" name="photos" value={JSON.stringify(photo)} />

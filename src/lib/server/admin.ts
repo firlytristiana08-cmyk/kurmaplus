@@ -855,8 +855,24 @@ export async function adminDeleteProduct(
 
 // Simpan daftar foto baru sebagai baris product_photos (urut sesuai pilihan)
 // beserta turunan 600px/1200px untuk srcset responsif.
-async function insertProductPhotos(tx: Db, productId: number, photos: PhotoTiers[]): Promise<void> {
-  let sort = 0;
+async function insertProductPhotos(
+  tx: Db,
+  productId: number,
+  photos: PhotoTiers[],
+  variantId: number | null = null,
+): Promise<void> {
+  // sort_order tetap dihitung dari 0 untuk tiap kelompok (produk atau varian),
+  // supaya galeri varian punya urutan sendiri yang tidak tercampur dengan
+  // galeri produk.
+  const dasar = await tx.get<{ n: number | null }>(
+    "SELECT MAX(sort_order) AS n FROM product_photos WHERE product_id = ? AND variant_id IS ?",
+    [productId, variantId],
+  );
+  // Hati-hati: MAX() mengembalikan NULL untuk kelompok kosong, dan 0 adalah
+  // urutan yang SAH. `Number(n) || -1` akan mengubah 0 menjadi -1 dan membuat
+  // foto berikutnya menimpa sort_order 0 — jadi bedakan null dari 0.
+  const tertinggi = dasar?.n == null ? -1 : Number(dasar.n);
+  let sort = tertinggi + 1;
   for (const photo of photos) {
     const lg = photo.lg.trim();
     if (lg === "") continue;
@@ -866,8 +882,8 @@ async function insertProductPhotos(tx: Db, productId: number, photos: PhotoTiers
     // foto-sequence.ts.
     const photoId = await idFotoBerikutnya(tx);
     await tx.run(
-      "INSERT INTO product_photos (id, product_id, sort_order, data, data_sm, data_md) VALUES (?, ?, ?, ?, ?, ?)",
-      [photoId, productId, sort, lg, photo.sm.trim(), photo.md.trim()],
+      "INSERT INTO product_photos (id, product_id, variant_id, sort_order, data, data_sm, data_md) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      [photoId, productId, variantId, sort, lg, photo.sm.trim(), photo.md.trim()],
     );
     sort += 1;
   }
@@ -878,6 +894,12 @@ export async function adminAddProductPhotos(
   photos: PhotoTiers[],
   actor: string,
   now = new Date(),
+  /**
+   * Bila diisi, foto ini milik VARIAN tersebut (tampil di card katalog varian
+   * itu). Bila null, foto milik produk — hanya untuk galeri halaman produk,
+   * tidak dipakai card katalog.
+   */
+  variantId: number | null = null,
 ): Promise<AdminResult> {
   const items = photos.filter((p) => p.lg.trim() !== "");
   if (items.length === 0) return fail("Pilih minimal satu foto.");
@@ -897,6 +919,16 @@ export async function adminAddProductPhotos(
       productId,
     ]);
     if (!product) return fail("Produk tidak ditemukan.");
+    if (variantId !== null) {
+      // Varian harus benar-benar milik produk ini. Tanpa pemeriksaan, admin
+      // (atau permintaan yang disusun manual) bisa menempelkan foto ke varian
+      // produk lain, dan foto itu muncul di card yang salah.
+      const milik = await tx.get<{ id: number }>(
+        "SELECT id FROM variants WHERE id = ? AND product_id = ?",
+        [variantId, productId],
+      );
+      if (!milik) return fail("Varian tidak ditemukan pada produk ini.");
+    }
     const existing = await tx.get<{ n: number }>(
       "SELECT COUNT(*) AS n FROM product_photos WHERE product_id = ?",
       [productId],
@@ -908,7 +940,7 @@ export async function adminAddProductPhotos(
       "SELECT COALESCE(MAX(sort_order), -1) + 1 AS next FROM product_photos WHERE product_id = ?",
       [productId],
     );
-    await insertProductPhotos(tx, productId, items);
+    await insertProductPhotos(tx, productId, items, variantId);
     await writeAudit(tx, {
       actor,
       entity: "product",

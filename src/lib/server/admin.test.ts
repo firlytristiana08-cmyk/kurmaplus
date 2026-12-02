@@ -478,4 +478,58 @@ describe("admin: manajemen detail produk & varian (tugas 90)", () => {
     const waktu = list.rows.map((row) => row.createdAt);
     expect(waktu).toEqual([...waktu].sort().reverse());
   });
+  // ---- Foto per varian: urutan tiap kelompok terpisah & tidak bertabrakan ----
+  const foto = (nama: string) => ({ sm: "", md: "", lg: `data:image/webp;base64,${nama}` });
+
+  it("foto varian mendapat sort_order sendiri mulai 0", async () => {
+    const dbi = await db.getDb();
+    // Produk 1 sudah punya satu foto produk dari tes sebelumnya (sort_order 0).
+    const varian = await dbi.get<{ id: number }>(
+      "SELECT id FROM variants WHERE product_id = 1 ORDER BY id LIMIT 1",
+      [],
+    );
+    const variantId = varian?.id ?? 0;
+    const ok = await admin.adminAddProductPhotos(1, [foto("VV")], "tes", now, variantId);
+    expect(ok.ok).toBe(true);
+
+    const rows = await dbi.all<{ variant_id: number | null; sort_order: number }>(
+      "SELECT variant_id, sort_order FROM product_photos WHERE product_id = 1 ORDER BY variant_id, sort_order",
+      [],
+    );
+    const milikVarian = rows.filter((r) => r.variant_id === variantId);
+    expect(milikVarian.map((r) => r.sort_order)).toEqual([0]);
+  });
+
+  it("foto KEDUA pada kelompok yang sama lanjut ke 1, bukan mengulang 0", async () => {
+    // Regresi: `MAX(sort_order)` = 0 adalah nilai SAH, tetapi `Number(0) || -1`
+    // membacanya sebagai -1 dan memberi foto kedua sort_order 0 lagi. Dua foto
+    // berurutan sama membuat urutan galeri bergantung pada id, bukan pilihan
+    // admin.
+    const dbi = await db.getDb();
+    const varian = await dbi.get<{ id: number }>(
+      "SELECT id FROM variants WHERE product_id = 1 ORDER BY id LIMIT 1",
+      [],
+    );
+    const variantId = varian?.id ?? 0;
+    const ok = await admin.adminAddProductPhotos(1, [foto("WW")], "tes", now, variantId);
+    expect(ok.ok).toBe(true);
+
+    const rows = await dbi.all<{ sort_order: number }>(
+      "SELECT sort_order FROM product_photos WHERE product_id = 1 AND variant_id = ? ORDER BY sort_order",
+      [variantId],
+    );
+    expect(rows.map((r) => r.sort_order)).toEqual([0, 1]);
+  });
+
+  it("menolak varian milik produk lain", async () => {
+    const dbi = await db.getDb();
+    // Cari varian yang product_id-nya BUKAN 1.
+    const lain = await dbi.get<{ id: number }>(
+      "SELECT id FROM variants WHERE product_id <> 1 ORDER BY id LIMIT 1",
+      [],
+    );
+    if (!lain) return; // data seed hanya satu produk: tidak ada yang diuji
+    const result = await admin.adminAddProductPhotos(1, [foto("XX")], "tes", now, lain.id);
+    expect(result.ok).toBe(false);
+  });
 });
