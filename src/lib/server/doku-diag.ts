@@ -29,13 +29,17 @@ function filled(value: string | undefined): boolean {
 
 // Konteks produksi disalin dari doku.ts (isProductionContext tidak diekspor):
 // DOKU_ENV eksplisit, atau jejak Vercel, atau host produksi yang dikenal.
+// Daftar host ditulis di sini juga karena doku.ts tidak mengekspornya; bila
+// berubah di satu tempat, ubah keduanya (dijaga wrangler-config.test.ts).
+const PRODUCTION_HOSTS = ["kurmaplus.com", "kurmaplus.hasbidiqi16.workers.dev"];
+
 function productionContext(env: Record<string, string | undefined>): boolean {
   const declared = (env.DOKU_ENV ?? "").trim().toLowerCase();
   if (declared === "production" || declared === "live") return true;
   if (declared === "sandbox" || declared === "dev" || declared === "development") return false;
   if (env.VERCEL_ENV === "production") return true;
   const host = (env.PUBLIC_BASE_URL ?? "").trim();
-  return host.includes("kurmaplus.hasbidiqi16.workers.dev");
+  return PRODUCTION_HOSTS.some((known) => host.includes(known));
 }
 
 export function diagnoseDoku(env: Record<string, string | undefined>): DokuDiag {

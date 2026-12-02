@@ -18,7 +18,13 @@
     // Alamat publik untuk callback & URL notifikasi DOKU. Kosong = pakai
     // origin permintaan (perilaku lama). Worker dev memakai berkas terpisah
     // (wrangler.dev.jsonc) yang mengisi nilai ini dengan alamat worker dev.
-    "PUBLIC_BASE_URL": "https://kurmaplus.hasbidiqi16.workers.dev",
+    //
+    // WAJIB domain yang benar-benar dipakai pembeli: nilai ini dikirim ke DOKU
+    // sebagai callback_url di SETIAP transaksi. Salah di sini = pembeli yang
+    // sudah membayar dikembalikan ke alamat lain. Mengubahnya di dashboard
+    // Cloudflare TIDAK cukup — `wrangler deploy` menimpa variabel non-rahasia
+    // dengan isi blok `vars` ini pada setiap build.
+    "PUBLIC_BASE_URL": "https://kurmaplus.com",
     // Lingkungan DOKU untuk Worker ini. WAJIB "production": tanpa itu
     // DOKU_BASE_URL juga wajib diisi eksplisit, dan tanpa keduanya pembayaran
     // daring ditolak (fail-closed) supaya tidak ada dana pembeli yang

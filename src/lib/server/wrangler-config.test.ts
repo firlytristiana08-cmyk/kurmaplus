@@ -102,6 +102,29 @@ describe("wrangler.dev.jsonc (Worker dev)", () => {
     expect(config.name).toBe("kurmaplus-dev");
   });
 
+  it("PUBLIC_BASE_URL produksi menunjuk domain yang BENAR (jalur uang)", () => {
+    // Nilai ini dikirim ke DOKU sebagai callback_url di setiap transaksi.
+    // Salah di sini = pembeli yang sudah membayar dikembalikan ke alamat lain.
+    //
+    // Pernah terjadi: domain pindah ke kurmaplus.com tetapi nilai ini masih
+    // *.workers.dev lama, sehingga pembeli dibelokkan ke worker akun lama.
+    // Mengubahnya di dashboard Cloudflare TIDAK cukup: `wrangler deploy`
+    // menimpa var non-rahasia dengan isi `vars` di berkas ini.
+    const config = parseJsonc(readFileSync(path.join(root, "wrangler.jsonc"), "utf8"));
+    const vars = config.vars as Record<string, string>;
+    expect(new URL(vars.PUBLIC_BASE_URL).host).toBe("kurmaplus.com");
+  });
+
+  it("host produksi DOKU mengenali domain resmi, bukan hanya workers.dev lama", () => {
+    // doku.ts memakai daftar ini hanya bila DOKU_BASE_URL kosong; salah di sini
+    // membuat konfigurasi DOKU dianggap non-produksi pada domain baru.
+    const doku = readFileSync(path.join(root, "src/lib/server/doku.ts"), "utf8");
+    const diag = readFileSync(path.join(root, "src/lib/server/doku-diag.ts"), "utf8");
+    for (const isi of [doku, diag]) {
+      expect(isi).toContain('"kurmaplus.com"');
+    }
+  });
+
   it("TIDAK memakai keep_vars (penyebab build gagal, PR #36)", () => {
     expect(config.keep_vars).toBeUndefined();
   });
