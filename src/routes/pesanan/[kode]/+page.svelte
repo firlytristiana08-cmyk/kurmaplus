@@ -122,14 +122,6 @@
 			</div>
 			{#if order.checkoutUrl}
 				<a class="btn" href={order.checkoutUrl}>Lanjutkan pembayaran dengan QRIS</a>
-			{:else if data.previewPayment}
-				<form method="POST" action="?/simulasi" onsubmit={() => (loading = true)}>
-					<button type="submit" class="btn">Simulasikan pembayaran (pratinjau)</button>
-				</form>
-				<p class="hint">
-					Pratinjau tanpa kunci DOKU: tombol ini menandai pesanan lunas lewat jalur yang sama
-					dengan notifikasi pembayaran sungguhan.
-				</p>
 			{:else}
 				<form method="POST" action="?/bayar" onsubmit={() => (loading = true)}>
 					<button type="submit" class="btn">Buat halaman bayar baru</button>

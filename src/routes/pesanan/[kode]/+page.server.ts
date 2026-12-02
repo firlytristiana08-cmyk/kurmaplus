@@ -9,6 +9,7 @@ import {
   saveCheckoutUrl,
 } from "#lib/server/db";
 import { checkStatus, createCheckoutPayment, loadDokuConfig } from "#lib/server/doku";
+import { terlampaui } from "#lib/server/rate-limit";
 
 export interface OrderPageData {
   order: OrderDetail;
@@ -55,12 +56,25 @@ export const load = async ({ params, url }): Promise<OrderPageData> => {
   };
 };
 
+// Batas percobaan membuat sesi bayar per IP: cukup longgar untuk pembeli yang
+// gagal sekali-dua kali, cukup ketat untuk membanjiri API DOKU.
+const BATAS_BAYAR = { maks: 10, jendelaMs: 10 * 60 * 1000 };
+
 export const actions: Actions = {
   // Sesi bayar baru — dipakai bila tombol bayar tadi gagal terhubung.
-  bayar: async ({ params, url }) => {
+  bayar: async ({ params, url, request }) => {
     const kode = params.kode;
     if (!kode) {
       error(404, "Pesanan tidak ditemukan.");
+    }
+    // Setiap panggilan ke sini membuat sesi bayar baru di DOKU, yang punya
+    // kuota. Tanpa pembatas, siapa pun yang tahu kode pesanan bisa membanjiri
+    // API DOKU berulang kali. Batasnya per IP; lihat #lib/server/rate-limit.
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "lokal";
+    if (terlampaui(`bayar:${ip}`, new Date(), BATAS_BAYAR)) {
+      return fail(429, {
+        message: "Terlalu banyak percobaan pembayaran. Tunggu sebentar lalu coba lagi.",
+      });
     }
     const order = await getOrderByCode(kode);
     if (!order) {
@@ -104,23 +118,5 @@ export const actions: Actions = {
     // Penting: redirect() di SvelteKit MELEMPAR exception kontrol alur —
     // wajib di luar try/catch supaya tidak ikut tertangkap dan diubah jadi fail().
     redirect(303, paymentUrl, { external: true });
-  },
-
-  // Pratinjau tanpa kunci DOKU: status sukses diset lewat jalur yang sama
-  // dengan notifikasi (markPaidByInvoice — idempoten).
-  simulasi: async ({ params }) => {
-    const kode = params.kode;
-    if (!kode) {
-      error(404, "Pesanan tidak ditemukan.");
-    }
-    const order = await getOrderByCode(kode);
-    if (!order) {
-      error(404, "Pesanan tidak ditemukan.");
-    }
-    if (loadDokuConfig(process.env) !== null) {
-      error(403, "Simulasi hanya tersedia saat kunci DOKU belum diatur.");
-    }
-    await markPaidByInvoice(order.code, new Date());
-    redirect(303, `/pesanan/${order.code}`);
   },
 };
