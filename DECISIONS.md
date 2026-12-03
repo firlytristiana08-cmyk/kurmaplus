@@ -70,10 +70,17 @@ Delay dev preview = 80 permintaan modul bergelombang (tiap lapis import menunggu
 
 - Aturan "jangan membuat PR dan jangan merge ke `main` tanpa perintah eksplisit" dicabut dan diganti: setiap perubahan yang sudah disetujui pemilik langsung dibawa sampai merge ke `main` setelah gerbang lulus (lint, svelte-check, tes, build).
 - Merge ke `main` memicu Cloudflare Builds, jadi setiap perubahan otomatis ikut ter-deploy ke produksi bila build-nya sukses.
-- Build `main` yang gagal dilaporkan segera kepada pemilik. Per 2026-12-03 build Worker produksi di `main` sedang gagal dan penyebabnya belum selesai; selama itu, merge berikutnya akan memicu build produksi lagi dan produksi bisa tetap memakai versi lama.
+- Build `main` yang gagal dilaporkan segera kepada pemilik. Kegagalan build `main` pada 2026-12-03 ternyata berasal dari akun Cloudflare duplikat, bukan dari akun produksi (lihat bagian "Akun Cloudflare produksi").
 
 ## 2026-12-03 — Worker dev `kurmaplus-dev` dihapus
 
 - Pemilik menghapus Worker `kurmaplus-dev` dari Cloudflare. Alasannya: Worker itu memakai database produksi dan Hyperdrive yang sama, sehingga pesanan uji, login admin, dan migrasi dari Worker dev ikut mengubah data produksi.
 - Sisa konfigurasinya di repo ikut dihapus: `wrangler.dev.jsonc`, skrip `build:dev` dan `deploy:dev`, cabang `KURMAPLUS_ENV` di `vite.config.ts`, blok tes `wrangler.dev.jsonc`, serta penyebutannya di `GO-LIVE.md`, `docs/secrets-deploy.md`, dan `wrangler.jsonc`.
 - Secret DOKU sandbox yang tersimpan di Worker itu hilang bersama Worker-nya. Kalau kelak ingin lingkungan uji lagi, buat Worker baru dengan database terpisah; jangan memakai database produksi.
+
+## 2026-12-03 — Akun Cloudflare produksi
+
+- Akun produksi adalah `c579cbdfc20cb68871aad963491712b8` (Worker `kurmaplus` → `kurmaplus.com`). Dikonfirmasi pemilik.
+- Akun `51d610944c78cb704ae245e95015756f` juga tersambung ke repo ini dan punya Worker bernama `kurmaplus` yang selalu gagal build. Akun itu bukan produksi; sambungan GitHub-nya akan diputus pemilik (per 2026-12-03 belum dikonfirmasi).
+- Selama dua akun masih tersambung, check run "Workers Builds: kurmaplus" di GitHub saling menimpa antar-akun. Yang terlihat di halaman commit belum tentu berasal dari akun produksi; status build produksi yang benar hanya bisa dipastikan dari dasbor akun `c579cbdf…`.
+- Akun `c579cbdf…` tidak mem-build merge `17f6029` (PR #56); push ke `main` terlewat. Penyebabnya belum diketahui dan diuji ulang pada merge berikutnya.
