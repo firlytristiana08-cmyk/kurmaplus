@@ -7,7 +7,7 @@ Aturan 5 PRD: dependensi baru hanya masuk bila alasannya dicatat di berkas ini.
 
 | Tanggal | Aturan |
 | --- | --- |
-| 2026-12-03 | **Jangan membuat pull request dan jangan merge ke `main` tanpa perintah eksplisit pemilik.** Setiap perubahan (kode, dokumen, data) cukup disimpan di branch kerja yang sedang aktif. Pemilik akan meminta PR atau merge sendiri bila ia menghendakinya — jangan dikerjakan lebih dulu. |
+| 2026-12-03 (diperbarui 2026-12-03) | **PR dan merge ke `main` dilakukan otomatis setelah gerbang lulus** — `npm run lint` 0 temuan, `npm run check` 0 error dan 0 warning, `npm test` seluruhnya lulus, dan `npm run build` sukses. Alurnya: commit di branch aktif → push → buat PR → merge ke `main`, lalu laporkan hasil dan status build kepada pemilik. Aturan ini menggantikan aturan awal pada hari yang sama ("jangan membuat PR dan jangan merge ke `main` tanpa perintah eksplisit pemilik"); pemilik memilihnya lewat dialog setelah diberi tahu risikonya. Aturan "bertanya dulu" tetap berlaku untuk memulai perubahan dan untuk data produksi; setelah pemilik menyetujui suatu perubahan, langkah commit/push/PR/merge tidak ditanyakan lagi. |
 | 2026-12-03 | **Bersifat kritis demi kebaikan proyek dan bertanya dulu kepada pemilik sebelum perubahan apa pun** — berkas di repo, data produksi, commit/push, maupun perilaku pratinjau. Query baca, menjalankan tes, dan memeriksa log bukan perubahan. Temuan yang berisiko disampaikan apa adanya beserta pilihan dan akibatnya. |
 
 ## Penyimpangan dari PRD (diputuskan bersama lewat instruksi pengguna)
@@ -65,3 +65,9 @@ Delay dev preview = 80 permintaan modul bergelombang (tiap lapis import menunggu
 
 - Aturan pemilik bertambah: kritis dan bertanya dulu sebelum perubahan apa pun (lihat tabel "Aturan pemilik").
 - Koreksi: produksi berjalan di **Cloudflare Workers**, bukan Vercel. Baris "Aturan lingkungan" dan baris dependensi SvelteKit diperbarui. `vite.config.ts` (adapter-cloudflare untuk `vite build`) dan `GO-LIVE.md` sudah sesuai dengan keadaan ini; Vercel hanya jalur rollback.
+
+## 2026-12-03 — PR dan merge otomatis
+
+- Aturan "jangan membuat PR dan jangan merge ke `main` tanpa perintah eksplisit" dicabut dan diganti: setiap perubahan yang sudah disetujui pemilik langsung dibawa sampai merge ke `main` setelah gerbang lulus (lint, svelte-check, tes, build).
+- Merge ke `main` memicu Cloudflare Builds, jadi setiap perubahan otomatis ikut ter-deploy ke produksi bila build-nya sukses.
+- Build `main` yang gagal dilaporkan segera kepada pemilik. Per 2026-12-03 build Worker produksi di `main` sedang gagal dan penyebabnya belum selesai; selama itu, merge berikutnya akan memicu build produksi lagi dan produksi bisa tetap memakai versi lama.
