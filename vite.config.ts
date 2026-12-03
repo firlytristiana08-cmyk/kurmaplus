@@ -7,9 +7,9 @@ import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vitest/config";
 
 // Pemilihan adapter:
-// - `vite build` (command "build"): adapter-cloudflare DEFAULT (target produksi
-//   = Cloudflare Workers), kecuali terdeteksi build Netlify (env NETLIFY)
-//   → adapter-auto. KURMAPLUS_ADAPTER=cloudflare|auto bisa memaksa pilihan.
+// - `vite build` (command "build"): adapter-cloudflare (target produksi
+//   = Cloudflare Workers). KURMAPLUS_ADAPTER=cloudflare|auto bisa memaksa
+//   pilihan.
 // - `vite dev`/`vite preview` (command "serve"): adapter-auto — perilaku
 //   pengembangan lokal TIDAK berubah sama sekali.
 // Jangan deteksi lewat CF_PAGES: adapter-cloudflare v9 menolak env tersebut.
@@ -193,8 +193,7 @@ function devStableClient() {
 export default defineConfig(({ command }) => {
   // Lihat komentar "Pemilihan adapter" di atas.
   const forced = process.env.KURMAPLUS_ADAPTER;
-  const useCloudflare =
-    command === "build" && (forced === "cloudflare" || (forced !== "auto" && !process.env.NETLIFY));
+  const useCloudflare = command === "build" && forced !== "auto";
   return {
     plugins: [
       devStableClient(),

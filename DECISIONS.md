@@ -35,7 +35,7 @@ Aturan 5 PRD: dependensi baru hanya masuk bila alasannya dicatat di berkas ini.
 | `leaflet` | PRD: peta penandaan lokasi di checkout, tile OSM gratis. |
 | `vitest` | PRD: logika uang, jadwal, stok, signature wajib bertes. |
 | `@biomejs/biome` | PRD: lint dan format satu alat. |
-| SvelteKit, Svelte, adapter-auto, adapter-cloudflare, vite, typescript, svelte-check | PRD: tumpukan inti. `vite build` memakai adapter-cloudflare (target produksi = Cloudflare Workers); adapter-auto dipakai pada build Netlify dan pada `vite dev`. |
+| SvelteKit, Svelte, adapter-auto, adapter-cloudflare, vite, typescript, svelte-check | PRD: tumpukan inti. `vite build` memakai adapter-cloudflare (target produksi = Cloudflare Workers); adapter-auto dipakai pada `vite dev`/`vite preview` dan bila `KURMAPLUS_ADAPTER=auto`. |
 | — | Aturan lingkungan (keputusan pemilik, 2026-11-16; dikoreksi 2026-12-03) | Pratinjau Arena dijalankan dari server **development** (`npm run dev`). **Produksi = Cloudflare Workers** (Worker `kurmaplus` → `kurmaplus.com`; deploy lewat Cloudflare Builds setelah PR digabung ke `main`, lihat `GO-LIVE.md`) — dikoreksi 2026-12-03 atas jawaban pemilik: produksi berjalan di Cloudflare Workers, bukan Vercel. Jangan menyajikan build produksi di pratinjau dan jangan men-deploy tanpa perintah pemilik. |
 | — | Klien dev stabil (vite.config) | Middleware `devStableClient` menyajikan `/@vite/client` pengganti (tanpa websocket/ping/muat ulang) dan `/_app/version.json` yang stabil, khusus server dev | Klien Vite bawaan memuat ulang halaman sendiri saat koneksi putus-nyambung lewat proksi pratinjau → tampilan "hilang-muncul" berulang. Gaya CSS tetap ter-inject (updateStyle/removeStyle dipertahankan). |
 
@@ -85,10 +85,10 @@ Delay dev preview = 80 permintaan modul bergelombang (tiap lapis import menunggu
 - Selama dua akun masih tersambung, check run "Workers Builds: kurmaplus" di GitHub saling menimpa antar-akun. Yang terlihat di halaman commit belum tentu berasal dari akun produksi; status build produksi yang benar hanya bisa dipastikan dari dasbor akun `c579cbdf…`.
 - Akun `c579cbdf…` tidak mem-build merge `17f6029` (PR #56); push ke `main` terlewat. Penyebabnya belum diketahui dan diuji ulang pada merge berikutnya.
 
-## 2026-12-03 — Jalur Vercel dihapus
+## 2026-12-03 — Jalur Vercel dan Netlify dihapus
 
-- Pemilik memutuskan Vercel tidak lagi dipakai. Kode dan konfigurasi Vercel yang tidak terpakai dihapus dari repo: `vercel.json`, dependensi `@sveltejs/adapter-vercel`, deteksi `VERCEL` di `vite.config.ts`, pengecekan `VERCEL`/`VERCEL_ENV` di `db.ts`, `doku.ts`, dan `doku-diag.ts`, serta tes yang bergantung padanya.
-- Yang tetap: `adapter-auto` (dipakai `vite dev`/`vite preview` dan build Netlify), variabel `KURMAPLUS_ADAPTER`, dan skrip `scripts/check-db.mjs` (dijalankan oleh `prebuild`).
+- Pemilik memutuskan Vercel dan Netlify tidak lagi dipakai. Kode dan konfigurasi yang tidak terpakai dihapus dari repo: `vercel.json`, dependensi `@sveltejs/adapter-vercel`, deteksi `VERCEL` dan `NETLIFY` di `vite.config.ts`, pengecekan `VERCEL`/`VERCEL_ENV` di `db.ts`, `doku.ts`, dan `doku-diag.ts`, serta tes yang bergantung padanya. Tidak ada berkas konfigurasi Netlify di repo.
+- Yang tetap: `adapter-auto` (dipakai `vite dev`/`vite preview` dan bila `KURMAPLUS_ADAPTER=auto`), variabel `KURMAPLUS_ADAPTER`, dan skrip `scripts/check-db.mjs` (dijalankan oleh `prebuild`).
 - Dampak ke produksi: tidak ada. Produksi berjalan di Cloudflare Workers dengan `DOKU_ENV=production` dan `PUBLIC_BASE_URL=https://kurmaplus.com`; pengaman fail-closed DOKU tetap diuji.
-- PRD Portal Pelanggan masih menyebut hosting Vercel; PRD tidak diubah karena itu dokumen rencana pemilik.
+- PRD Portal Pelanggan masih menyebut hosting Vercel dan PRD Portal Admin menyebut Netlify; PRD tidak diubah karena itu dokumen rencana pemilik.
 - Integrasi GitHub Vercel (check suite yang menggantung "queued") bukan kode repo; pelepasannya dilakukan di pengaturan GitHub.
