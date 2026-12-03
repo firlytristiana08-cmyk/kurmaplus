@@ -37,16 +37,15 @@ const SANDBOX_BASE_URL = "https://api-sandbox.doku.com";
 // - `DOKU_ENV=production` → WAJIB `DOKU_BASE_URL`; tanpa itu konfigurasi
 //   ditolak (checkout jatuh ke mode simulasi, bukan menagih ke sandbox).
 // - `DOKU_ENV=sandbox` → sandbox, boleh tanpa `DOKU_BASE_URL`.
-// - `DOKU_ENV` kosong → aman untuk pengembangan lokal/Vercel lama: perilaku
-//   lama dipertahankan, KECUALI host produksi yang dikenal (lihat
-//   PRODUCTION_HOSTS) — di sana tetap wajib eksplisit.
+// - `DOKU_ENV` kosong → aman untuk pengembangan lokal: perilaku lama
+//   dipertahankan, KECUALI host produksi yang dikenal (lihat PRODUCTION_HOSTS)
+//   — di sana tetap wajib eksplisit.
 const PRODUCTION_HOSTS = ["kurmaplus.com", "kurmaplus.hasbidiqi16.workers.dev"];
 
 function isProductionContext(env: Record<string, string | undefined>): boolean {
   const declared = (env.DOKU_ENV ?? "").trim().toLowerCase();
   if (declared === "production" || declared === "live") return true;
   if (declared === "sandbox" || declared === "dev" || declared === "development") return false;
-  if (env.VERCEL_ENV === "production") return true;
   const host = (env.PUBLIC_BASE_URL ?? "").trim();
   return PRODUCTION_HOSTS.some((known) => host.includes(known));
 }

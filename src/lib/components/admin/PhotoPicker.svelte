@@ -6,7 +6,7 @@
 
 	let { photos = $bindable<PhotoTiers[]>([]) } = $props();
 
-	// Muatan gabungan dibatasi ~3 MB — batas badan permintaan Vercel 4,5 MB.
+	// Muatan gabungan dibatasi ~3 MB supaya unggahan tetap ringan dan cepat.
 	const MAX_TOTAL_CHARS = 3 * 1024 * 1024;
 	const TIER_WIDTHS = [600, 1200, 1600];
 

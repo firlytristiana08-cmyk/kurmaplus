@@ -28,7 +28,7 @@ let runtimeLoad: Promise<void> | null = null;
 
 // Muat env runtime workerd sekali saja, secara malas. Nama modul lewat
 // variabel supaya bundler platform lain tidak mencoba mem-bangketkan modul
-// Cloudflare saat build; impor yang gagal (Vercel/lokal) ditangkap — di sana
+// Cloudflare saat build; impor yang gagal (runtime non-Cloudflare, mis. lokal) ditangkap — di sana
 // memang tidak ada binding Cloudflare.
 export function ensureRuntimeEnv(): Promise<void> {
   runtimeLoad ??= (async () => {
@@ -57,7 +57,7 @@ export function setPlatformEnv(env: unknown): void {
 }
 
 // String koneksi dari Hyperdrive bila binding tersedia (Cloudflare Workers),
-// selain itu null — pemanggil memakai jalur env biasa (Vercel/lokal).
+// selain itu null — pemanggil memakai jalur env biasa (runtime non-Cloudflare/lokal).
 export function hyperdriveConnectionString(): string | null {
   const value = captured?.HYPERDRIVE?.connectionString;
   return typeof value === "string" && value.length > 0 ? value : null;

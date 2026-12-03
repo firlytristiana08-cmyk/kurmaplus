@@ -447,7 +447,7 @@ async function applyMigrationsPostgres(pool: Pool): Promise<void> {
 async function openPostgres(target: PostgresTarget): Promise<Db> {
   // Host Supabase me-resolve ke IPv6 lebih dulu, sedangkan jaringan serverless
   // tidak selalu memiliki jalur IPv6 (galat ENETUNREACH). Resolusi DNS dipaksa
-  // mendahulukan IPv4 bila runtime menyediakan node:dns (Vercel/lokal); di
+  // mendahulukan IPv4 bila runtime menyediakan node:dns (Node/lokal); di
   // Cloudflare Workers resolusi mengikuti bawaan runtime.
   try {
     const dns = await import("node:dns");
@@ -520,7 +520,7 @@ async function createDb(): Promise<Db> {
   try {
     return await openPostgres(target);
   } catch (error) {
-    if (process.env.NODE_ENV === "production" || process.env.VERCEL || process.env.CF_PAGES) {
+    if (process.env.NODE_ENV === "production" || process.env.CF_PAGES) {
       throw error;
     }
     process.stderr.write(

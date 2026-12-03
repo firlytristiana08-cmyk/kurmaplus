@@ -25,7 +25,7 @@ Aturan 5 PRD: dependensi baru hanya masuk bila alasannya dicatat di berkas ini.
 | Foto produk | Foto asli pemilik, tanpa gambar AI | Sementara memakai foto hasil generate, **wajib diganti foto asli pemilik sebelum rilis** | PRD melarang foto produk AI untuk rilis; pemilik belum mengirim foto. Kolom `photo` sudah siap untuk penukaran. |
 | Basis data | Supabase (PRD semula Cloudflare D1, diperbarui atas permintaan pengguna) | Skema 7 tabel + data 3 produk/9 varian/pengaturan dimasukkan ke proyek Supabase `dmwtrtcehxjcweoanbsx` | Aplikasi pratinjau membaca database lokal (jaringan sandbox tidak menjangkau Supabase); lapisan `src/lib/server/db` memakai SQL yang sama dan tinggal diarahkan ke Supabase saat deployment. |
 | Driver basis data | PRD menetapkan Drizzle ORM | `pg` (node-postgres) di balik lapisan `Db` sendiri di `src/lib/server/db`; kueri tetap SQL mentah bertipe `?` yang diterjemahkan ke `$n` | `pg` mapan dan parser tipe-nya bisa dikontrol penuh (waktu/tanggal/angka besar disamakan dengan SQLite). Drizzle ditunda agar kueri yang sudah teruji tidak ditulis ulang; penggantian ORM tetap terbuka lewat antarmuka `Db`. |
-| Pemilihan driver | — | `KURMAPLUS_DB=supabase` (ketat) / `sqlite` / `auto` (bawaan): auto memakai Supabase bila kredensial ada (`.dev.vars.local` → `DATABASE_URL`/`SUPABASE_PROJECT_REF`+`SUPABASE_DB_PASSWORD`), dan hanya di luar produksi jatuh ke SQLite lokal bila Supabase tidak terjangkau | Jaringan sandbox pratinjau tidak dapat menjangkau supabase.co; di Vercel/produksi koneksi langsung ke Supabase dipakai dan galat koneksi tidak boleh diam-diam jatuh ke basis data lain. |
+| Pemilihan driver | — | `KURMAPLUS_DB=supabase` (ketat) / `sqlite` / `auto` (bawaan): auto memakai Supabase bila kredensial ada (`.dev.vars.local` → `DATABASE_URL`/`SUPABASE_PROJECT_REF`+`SUPABASE_DB_PASSWORD`), dan hanya di luar produksi jatuh ke SQLite lokal bila Supabase tidak terjangkau | Jaringan sandbox pratinjau tidak dapat menjangkau supabase.co; di produksi koneksi langsung ke Supabase dipakai dan galat koneksi tidak boleh diam-diam jatuh ke basis data lain. |
 
 ## Dependensi (alasan singkat)
 
@@ -35,7 +35,7 @@ Aturan 5 PRD: dependensi baru hanya masuk bila alasannya dicatat di berkas ini.
 | `leaflet` | PRD: peta penandaan lokasi di checkout, tile OSM gratis. |
 | `vitest` | PRD: logika uang, jadwal, stok, signature wajib bertes. |
 | `@biomejs/biome` | PRD: lint dan format satu alat. |
-| SvelteKit, Svelte, adapter-auto, adapter-cloudflare, vite, typescript, svelte-check | PRD: tumpukan inti. `vite build` memakai adapter-cloudflare (target produksi = Cloudflare Workers); adapter-auto dipakai pada build Vercel/Netlify (jalur rollback) dan pada `vite dev`. |
+| SvelteKit, Svelte, adapter-auto, adapter-cloudflare, vite, typescript, svelte-check | PRD: tumpukan inti. `vite build` memakai adapter-cloudflare (target produksi = Cloudflare Workers); adapter-auto dipakai pada build Netlify dan pada `vite dev`. |
 | — | Aturan lingkungan (keputusan pemilik, 2026-11-16; dikoreksi 2026-12-03) | Pratinjau Arena dijalankan dari server **development** (`npm run dev`). **Produksi = Cloudflare Workers** (Worker `kurmaplus` → `kurmaplus.com`; deploy lewat Cloudflare Builds setelah PR digabung ke `main`, lihat `GO-LIVE.md`) — dikoreksi 2026-12-03 atas jawaban pemilik: produksi berjalan di Cloudflare Workers, bukan Vercel. Jangan menyajikan build produksi di pratinjau dan jangan men-deploy tanpa perintah pemilik. |
 | — | Klien dev stabil (vite.config) | Middleware `devStableClient` menyajikan `/@vite/client` pengganti (tanpa websocket/ping/muat ulang) dan `/_app/version.json` yang stabil, khusus server dev | Klien Vite bawaan memuat ulang halaman sendiri saat koneksi putus-nyambung lewat proksi pratinjau → tampilan "hilang-muncul" berulang. Gaya CSS tetap ter-inject (updateStyle/removeStyle dipertahankan). |
 
@@ -84,3 +84,11 @@ Delay dev preview = 80 permintaan modul bergelombang (tiap lapis import menunggu
 - Akun `51d610944c78cb704ae245e95015756f` juga tersambung ke repo ini dan punya Worker bernama `kurmaplus` yang selalu gagal build. Akun itu bukan produksi; sambungan GitHub-nya akan diputus pemilik (per 2026-12-03 belum dikonfirmasi).
 - Selama dua akun masih tersambung, check run "Workers Builds: kurmaplus" di GitHub saling menimpa antar-akun. Yang terlihat di halaman commit belum tentu berasal dari akun produksi; status build produksi yang benar hanya bisa dipastikan dari dasbor akun `c579cbdf…`.
 - Akun `c579cbdf…` tidak mem-build merge `17f6029` (PR #56); push ke `main` terlewat. Penyebabnya belum diketahui dan diuji ulang pada merge berikutnya.
+
+## 2026-12-03 — Jalur Vercel dihapus
+
+- Pemilik memutuskan Vercel tidak lagi dipakai. Kode dan konfigurasi Vercel yang tidak terpakai dihapus dari repo: `vercel.json`, dependensi `@sveltejs/adapter-vercel`, deteksi `VERCEL` di `vite.config.ts`, pengecekan `VERCEL`/`VERCEL_ENV` di `db.ts`, `doku.ts`, dan `doku-diag.ts`, serta tes yang bergantung padanya.
+- Yang tetap: `adapter-auto` (dipakai `vite dev`/`vite preview` dan build Netlify), variabel `KURMAPLUS_ADAPTER`, dan skrip `scripts/check-db.mjs` (dijalankan oleh `prebuild`).
+- Dampak ke produksi: tidak ada. Produksi berjalan di Cloudflare Workers dengan `DOKU_ENV=production` dan `PUBLIC_BASE_URL=https://kurmaplus.com`; pengaman fail-closed DOKU tetap diuji.
+- PRD Portal Pelanggan masih menyebut hosting Vercel; PRD tidak diubah karena itu dokumen rencana pemilik.
+- Integrasi GitHub Vercel (check suite yang menggantung "queued") bukan kode repo; pelepasannya dilakukan di pengaturan GitHub.
