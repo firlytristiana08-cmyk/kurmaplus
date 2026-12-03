@@ -1,4 +1,4 @@
-# Cache aset statis di Cloudflare Workers (pengganti aturan di vercel.json).
+# Cache aset statis di Cloudflare Workers.
 # Berkas _headers harus berada di root proyek — dibaca adapter-cloudflare.
 
 /images/*

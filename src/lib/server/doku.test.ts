@@ -94,12 +94,16 @@ describe("signature DOKU (Non-SNAP)", () => {
 describe("pengaman konfigurasi go-live", () => {
   it("produksi tanpa DOKU_BASE_URL tidak diam-diam memakai sandbox", () => {
     expect(
-      loadDokuConfig({ DOKU_CLIENT_ID: "x", DOKU_SECRET_KEY: "y", VERCEL_ENV: "production" }),
+      loadDokuConfig({
+        DOKU_CLIENT_ID: "x",
+        DOKU_SECRET_KEY: "y",
+        PUBLIC_BASE_URL: "https://kurmaplus.com",
+      }),
     ).toBeNull();
     const ok = loadDokuConfig({
       DOKU_CLIENT_ID: "x",
       DOKU_SECRET_KEY: "y",
-      VERCEL_ENV: "production",
+      PUBLIC_BASE_URL: "https://kurmaplus.com",
       DOKU_BASE_URL: "https://api.doku.com",
     });
     expect(ok?.baseUrl).toBe("https://api.doku.com");

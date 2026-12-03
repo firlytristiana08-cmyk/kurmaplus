@@ -4,7 +4,7 @@
 // Kenapa tidak memakai `url.origin` saja: di belakang proksi/dev worker origin
 // bisa berbeda dari alamat yang dijangkau DOKU. `PUBLIC_BASE_URL` (var publik,
 // bukan rahasia — ada di wrangler.jsonc) menjadikannya eksplisit. Bila kosong,
-// perilaku lama tetap dipakai agar Vercel/lokal tidak berubah.
+// perilaku lama tetap dipakai agar pengembangan lokal tidak berubah.
 const candidates = ["PUBLIC_BASE_URL", "APP_BASE_URL"];
 
 export function publicBaseUrl(fallbackOrigin: string): string {

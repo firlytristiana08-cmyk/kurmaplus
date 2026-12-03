@@ -1,7 +1,7 @@
-// Cek koneksi database saat build Vercel (prebuild). Hasilnya dicetak sebagai
+// Cek koneksi database saat build (prebuild). Hasilnya dicetak sebagai
 // baris `DB_CHECK …` di log build — hanya kode galat, TANPA kata sandi.
 // Menguji beberapa jalur sekaligus (langsung + pooler Supabase) supaya ketahuan
-// jalur mana yang bisa dipakai dari jaringan Vercel.
+// jalur mana yang bisa dipakai dari jaringan build.
 
 import { setDefaultResultOrder } from "node:dns";
 import { Client } from "pg";
