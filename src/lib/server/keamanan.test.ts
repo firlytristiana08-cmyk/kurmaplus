@@ -64,7 +64,10 @@ describe("header keamanan terpasang di semua respons", () => {
 
   it("CSP mengizinkan foto data: URI dan tile peta, tapi tidak membuka semuanya", () => {
     // Foto produk dilayani sebagai data: URI dari /api/foto.
-    expect(hooks).toMatch(/img-src[^;]*data:/);
+    expect(hooks).toMatch(/"img-src [^"]*data:/);
+    // Peta checkout memuat tile sebagai <img> dari host ini. Tanpa izin
+    // eksplisit, browser memblokirnya dan peta tampil kosong.
+    expect(hooks).toMatch(/"img-src [^"]*https:\/\/tile\.openstreetmap\.org/);
     // Tidak boleh ada wildcard longgar seperti img-src *.
     expect(hooks).not.toMatch(/img-src\s+\*/);
     expect(hooks).not.toMatch(/script-src\s+\*/);

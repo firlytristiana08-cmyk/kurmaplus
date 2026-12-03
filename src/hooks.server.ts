@@ -51,10 +51,12 @@ export const handle: Handle = async ({ event, resolve }) => {
       "script-src 'self' 'unsafe-inline'",
       "style-src 'self' 'unsafe-inline'",
       // Foto produk dilayani sebagai data: URI dari /api/foto.
-      "img-src 'self' data: blob:",
+      // Peta checkout (Leaflet) memuat tile sebagai <img> dari
+      // tile.openstreetmap.org. Tanpa host itu pada direktif gambar, browser
+      // memblokir semua tile dan peta tampil kosong.
+      "img-src 'self' data: blob: https://tile.openstreetmap.org",
       "font-src 'self'",
       "connect-src 'self'",
-      // Peta Leaflet memuat tile dari domain luar.
       "frame-src 'self'",
       "form-action 'self' https://checkout.doku.com",
       "frame-ancestors 'none'",
