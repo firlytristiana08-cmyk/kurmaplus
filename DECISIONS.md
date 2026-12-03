@@ -71,3 +71,9 @@ Delay dev preview = 80 permintaan modul bergelombang (tiap lapis import menunggu
 - Aturan "jangan membuat PR dan jangan merge ke `main` tanpa perintah eksplisit" dicabut dan diganti: setiap perubahan yang sudah disetujui pemilik langsung dibawa sampai merge ke `main` setelah gerbang lulus (lint, svelte-check, tes, build).
 - Merge ke `main` memicu Cloudflare Builds, jadi setiap perubahan otomatis ikut ter-deploy ke produksi bila build-nya sukses.
 - Build `main` yang gagal dilaporkan segera kepada pemilik. Per 2026-12-03 build Worker produksi di `main` sedang gagal dan penyebabnya belum selesai; selama itu, merge berikutnya akan memicu build produksi lagi dan produksi bisa tetap memakai versi lama.
+
+## 2026-12-03 — Worker dev `kurmaplus-dev` dihapus
+
+- Pemilik menghapus Worker `kurmaplus-dev` dari Cloudflare. Alasannya: Worker itu memakai database produksi dan Hyperdrive yang sama, sehingga pesanan uji, login admin, dan migrasi dari Worker dev ikut mengubah data produksi.
+- Sisa konfigurasinya di repo ikut dihapus: `wrangler.dev.jsonc`, skrip `build:dev` dan `deploy:dev`, cabang `KURMAPLUS_ENV` di `vite.config.ts`, blok tes `wrangler.dev.jsonc`, serta penyebutannya di `GO-LIVE.md`, `docs/secrets-deploy.md`, dan `wrangler.jsonc`.
+- Secret DOKU sandbox yang tersimpan di Worker itu hilang bersama Worker-nya. Kalau kelak ingin lingkungan uji lagi, buat Worker baru dengan database terpisah; jangan memakai database produksi.

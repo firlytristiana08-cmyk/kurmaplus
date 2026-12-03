@@ -85,13 +85,6 @@ yang paling praktis:
 | Dasbor | Settings → Variables and Secrets → tipe **Secret** | Paling mudah, tapi rawan salah tipe (lihat atas) |
 | Berkas lokal | `npx wrangler versions upload --secrets-file ./secrets.json` | `secrets.json` **jangan** di-commit; hapus sesudahnya |
 
-Worker dev (`kurmaplus-dev`) punya secret sendiri untuk DOKU **sandbox**:
-
-```bash
-npx wrangler secret put DOKU_CLIENT_ID --config wrangler.dev.jsonc
-npx wrangler secret put DOKU_SECRET_KEY --config wrangler.dev.jsonc
-```
-
 ### 3. Pantau otomatis, jangan menunggu laporan pembeli
 
 Panel **Beranda admin** menampilkan lencana:

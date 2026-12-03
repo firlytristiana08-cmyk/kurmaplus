@@ -142,12 +142,12 @@ describe("pengaman konfigurasi go-live", () => {
     ).toBeNull();
   });
 
-  it("DOKU_ENV=sandbox tetap boleh memakai sandbox (worker dev)", () => {
+  it("DOKU_ENV=sandbox tetap boleh memakai sandbox", () => {
     const cfg = loadDokuConfig({
       DOKU_CLIENT_ID: "x",
       DOKU_SECRET_KEY: "y",
       DOKU_ENV: "sandbox",
-      PUBLIC_BASE_URL: "https://kurmaplus-dev.hasbidiqi16.workers.dev",
+      PUBLIC_BASE_URL: "https://uji.kurmaplus.test",
     });
     expect(cfg?.baseUrl).toBe("https://api-sandbox.doku.com");
   });

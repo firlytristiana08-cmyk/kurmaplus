@@ -16,8 +16,7 @@
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_GWV5rs9AQat9BTn-yN7UZQ_DlANs5Qm",
     "SUPABASE_URL": "https://dmwtrtcehxjcweoanbsx.supabase.co",
     // Alamat publik untuk callback & URL notifikasi DOKU. Kosong = pakai
-    // origin permintaan (perilaku lama). Worker dev memakai berkas terpisah
-    // (wrangler.dev.jsonc) yang mengisi nilai ini dengan alamat worker dev.
+    // origin permintaan (perilaku lama).
     //
     // WAJIB domain yang benar-benar dipakai pembeli: nilai ini dikirim ke DOKU
     // sebagai callback_url di SETIAP transaksi. Salah di sini = pembeli yang
@@ -30,8 +29,8 @@
     // daring ditolak (fail-closed) supaya tidak ada dana pembeli yang
     // diarahkan ke sandbox.
     "DOKU_ENV": "production",
-    // Alamat API DOKU produksi. BUKAN rahasia (alamat publik, sama seperti di
-    // wrangler.dev.jsonc), jadi memang tempatnya di sini.
+    // Alamat API DOKU produksi. BUKAN rahasia (alamat publik), jadi memang
+    // tempatnya di sini.
     //
     // PENTING: `wrangler deploy` MENGGANTI daftar variabel di dasbor dengan
     // isi blok `vars` ini. Sebelumnya kunci ini hanya hidup di dasbor saja,

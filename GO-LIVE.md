@@ -18,7 +18,6 @@ Status terakhir diperiksa: 22 November 2026.
 | Katalog & pesanan | Stabil (pool `pg` per pakai, gagal koneksi tidak dikunci) |
 | Login admin | 1 email terdaftar di `admin_users`: `hasbidiqi16@gmail.com` |
 | Produk | 3 produk, 9 varian |
-| Worker uji DOKU | `kurmaplus-dev` (sandbox) — terpisah dari produksi |
 | Pengaman DOKU | Fail-closed: produksi wajib `DOKU_BASE_URL` eksplisit |
 
 ---
@@ -132,7 +131,7 @@ selesai — halaman ini menampilkan (tersamar) informasi konfigurasi.
   `schema_migrations` di Supabase). Setiap berkas baru di `db/migrations/`
   harus dijalankan sendiri di Supabase → SQL Editor.
 - Deploy produksi dilakukan lewat Cloudflare Builds setelah PR digabung ke
-  `main`; `wrangler deploy` dari komputer hanya untuk Worker dev.
+  `main`.
 - Jangan menaruh rahasia di `wrangler.jsonc` atau `.dev.vars` yang di-commit.
 
 ## 6. Cache Hyperdrive — WAJIB dimatikan
