@@ -9,10 +9,12 @@ import { pilihFotoVarian } from "../foto-varian";
 import { MIGRASI } from "./migrasi";
 
 function jalankan(db: DatabaseSync) {
-  for (const { name, statements } of MIGRASI) {
+  for (const { name, statements, postgresOnly } of MIGRASI) {
     const ada = db.prepare("SELECT 1 FROM schema_migrations WHERE name = ?").get(name);
     if (ada) continue;
-    for (const s of statements) db.exec(s);
+    if (!postgresOnly) {
+      for (const s of statements) db.exec(s);
+    }
     db.prepare("INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)").run(name, "x");
   }
 }

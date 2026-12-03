@@ -25,6 +25,8 @@ export interface MigrasiBerkas {
   name: string;
   /** Satu pernyataan SQL per elemen; tidak ada yang berisi lebih dari satu. */
   statements: string[];
+  /** Hanya untuk Postgres (mis. RLS); dilewati saat berjalan di SQLite lokal. */
+  postgresOnly?: boolean;
 }
 
 /**
@@ -302,6 +304,25 @@ WHERE key = 'shipping_info_text'`,
       `CREATE INDEX IF NOT EXISTS idx_product_photos_variant
   ON product_photos(variant_id)
   WHERE variant_id IS NOT NULL`,
+    ],
+  },
+  {
+    name: "0014_enable_rls.sql",
+    postgresOnly: true,
+    statements: [
+      `ALTER TABLE products ENABLE ROW LEVEL SECURITY`,
+      `ALTER TABLE variants ENABLE ROW LEVEL SECURITY`,
+      `ALTER TABLE orders ENABLE ROW LEVEL SECURITY`,
+      `ALTER TABLE order_items ENABLE ROW LEVEL SECURITY`,
+      `ALTER TABLE payments ENABLE ROW LEVEL SECURITY`,
+      `ALTER TABLE webhook_events ENABLE ROW LEVEL SECURITY`,
+      `ALTER TABLE settings ENABLE ROW LEVEL SECURITY`,
+      `ALTER TABLE stock_movements ENABLE ROW LEVEL SECURITY`,
+      `ALTER TABLE audit_log ENABLE ROW LEVEL SECURITY`,
+      `ALTER TABLE admin_users ENABLE ROW LEVEL SECURITY`,
+      `ALTER TABLE product_photos ENABLE ROW LEVEL SECURITY`,
+      `ALTER TABLE schema_migrations ENABLE ROW LEVEL SECURITY`,
+      `ALTER TABLE product_photo_seq ENABLE ROW LEVEL SECURITY`,
     ],
   },
 ];

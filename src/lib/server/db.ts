@@ -322,14 +322,16 @@ function applyMigrations(raw: DatabaseSync): void {
   );
   // Sumber migrasi = modul MIGRASI, bukan folder di disk: bundel produksi tidak
   // memuat db/migrations (lihat kepala src/lib/server/migrasi.ts).
-  for (const { name: file, statements } of MIGRASI) {
+  for (const { name: file, statements, postgresOnly } of MIGRASI) {
     const done = sqliteGet<{ ok: number }>(
       raw,
       "SELECT 1 AS ok FROM schema_migrations WHERE name = ?",
       [file],
     );
     if (done) continue;
-    for (const pernyataan of statements) raw.exec(pernyataan);
+    if (!postgresOnly) {
+      for (const pernyataan of statements) raw.exec(pernyataan);
+    }
     sqliteRun(raw, "INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)", [
       file,
       new Date().toISOString(),

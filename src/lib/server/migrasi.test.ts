@@ -38,10 +38,12 @@ describe("migrasi: modul MIGRASI adalah salinan setia berkas .sql", () => {
 
 /** Jalankan semua migrasi di database SQLite baru, seperti openSqlite(). */
 function jalankan(db: DatabaseSync) {
-  for (const { name, statements } of MIGRASI) {
+  for (const { name, statements, postgresOnly } of MIGRASI) {
     const ada = db.prepare("SELECT 1 FROM schema_migrations WHERE name = ?").get(name);
     if (ada) continue;
-    for (const s of statements) db.exec(s);
+    if (!postgresOnly) {
+      for (const s of statements) db.exec(s);
+    }
     db.prepare("INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)").run(name, "x");
   }
 }
@@ -114,5 +116,15 @@ describe("migrasi 0010: penjaga duplikasi galeri", () => {
     jalankan(db);
     const n = db.prepare("SELECT COUNT(*) AS n FROM product_photos").get() as { n: number };
     expect(n.n).toBe(0);
+  });
+});
+
+describe("migrasi 0014: RLS Postgres untuk semua tabel", () => {
+  it("menandai 0014_enable_rls.sql sebagai postgresOnly dan mencakup seluruh tabel", () => {
+    const rls = MIGRASI.find((m) => m.name === "0014_enable_rls.sql");
+    expect(rls?.postgresOnly).toBe(true);
+    expect(rls?.statements).toHaveLength(13);
+    expect(rls?.statements).toContain("ALTER TABLE orders ENABLE ROW LEVEL SECURITY");
+    expect(rls?.statements).toContain("ALTER TABLE admin_users ENABLE ROW LEVEL SECURITY");
   });
 });
