@@ -1,4 +1,4 @@
-// Tes konfigurasi deploy (wrangler.jsonc / wrangler.dev.jsonc).
+// Tes konfigurasi deploy (wrangler.jsonc).
 //
 // Latar: DOKU_CLIENT_ID dan DOKU_SECRET_KEY berulang kali hilang sehingga
 // pembayaran daring mati. Berkas ini mengunci aturan yang sudah terbukti
@@ -8,11 +8,11 @@
 //    `wrangler secret put`.
 // 2. Var publik yang wajib selalu ada ikut ditulis di berkas konfigurasi
 //    (bukan di dasbor), sehingga tidak mungkin hilang saat deploy.
-// 3. Worker dev terpisah dan memakai DOKU sandbox, tidak pernah mencampur
-//    produksi.
+// 3. Konfigurasi produksi tidak pernah memakai DOKU sandbox.
 //
 // PENTING (jangan diulang): `keep_vars: true` pernah dicoba di PR #36 dan
-// membuat SEMUA Workers Builds GAGAL (kurmaplus & kurmaplus-dev). Jangan
+// membuat SEMUA Workers Builds GAGAL (kurmaplus dan Worker dev yang kini sudah
+// dihapus). Jangan
 // menambahkannya lagi tanpa menguji lewat Workers Builds yang sebenarnya —
 // `wrangler deploy --dry-run` TIDAK cukup karena berhenti sebelum panggilan API.
 import { readFileSync } from "node:fs";
@@ -89,18 +89,6 @@ describe("wrangler.jsonc (produksi)", () => {
     expect(config.keep_vars).toBeUndefined();
     expect(readFileSync(path.join(root, "wrangler.jsonc"), "utf8")).not.toContain("keep_vars");
   });
-});
-
-describe("wrangler.dev.jsonc (Worker dev)", () => {
-  const config = readConfig("wrangler.dev.jsonc");
-
-  it("tetap memakai DOKU sandbox dan Worker terpisah", () => {
-    const vars = config.vars as Record<string, string>;
-    expect(vars.DOKU_ENV).toBe("sandbox");
-    expect(vars.DOKU_BASE_URL).toBe("https://api-sandbox.doku.com");
-    expect(vars.PUBLIC_BASE_URL).toContain("kurmaplus-dev");
-    expect(config.name).toBe("kurmaplus-dev");
-  });
 
   it("PUBLIC_BASE_URL produksi menunjuk domain yang BENAR (jalur uang)", () => {
     // Nilai ini dikirim ke DOKU sebagai callback_url di setiap transaksi.
@@ -110,8 +98,7 @@ describe("wrangler.dev.jsonc (Worker dev)", () => {
     // *.workers.dev lama, sehingga pembeli dibelokkan ke worker akun lama.
     // Mengubahnya di dashboard Cloudflare TIDAK cukup: `wrangler deploy`
     // menimpa var non-rahasia dengan isi `vars` di berkas ini.
-    const config = parseJsonc(readFileSync(path.join(root, "wrangler.jsonc"), "utf8"));
-    const vars = config.vars as Record<string, string>;
+    const vars = readConfig("wrangler.jsonc").vars as Record<string, string>;
     expect(new URL(vars.PUBLIC_BASE_URL).host).toBe("kurmaplus.com");
   });
 
@@ -123,15 +110,5 @@ describe("wrangler.dev.jsonc (Worker dev)", () => {
     for (const isi of [doku, diag]) {
       expect(isi).toContain('"kurmaplus.com"');
     }
-  });
-
-  it("TIDAK memakai keep_vars (penyebab build gagal, PR #36)", () => {
-    expect(config.keep_vars).toBeUndefined();
-  });
-
-  it("tidak memuat client ID / secret key DOKU", () => {
-    const isi = readFileSync(path.join(root, "wrangler.dev.jsonc"), "utf8");
-    expect(isi).not.toMatch(/DOKU_CLIENT_ID"\s*:/);
-    expect(isi).not.toMatch(/DOKU_SECRET_KEY"\s*:/);
   });
 });
