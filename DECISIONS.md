@@ -3,6 +3,13 @@
 Catatan untuk setiap penyimpangan dari PRD dan setiap nilai yang masih sementara.
 Aturan 5 PRD: dependensi baru hanya masuk bila alasannya dicatat di berkas ini.
 
+## Aturan pemilik (wajib dipatuhi)
+
+| Tanggal | Aturan |
+| --- | --- |
+| 2026-12-03 | **Jangan membuat pull request dan jangan merge ke `main` tanpa perintah eksplisit pemilik.** Setiap perubahan (kode, dokumen, data) cukup disimpan di branch kerja yang sedang aktif. Pemilik akan meminta PR atau merge sendiri bila ia menghendakinya — jangan dikerjakan lebih dulu. |
+| 2026-12-03 | **Bersifat kritis demi kebaikan proyek dan bertanya dulu kepada pemilik sebelum perubahan apa pun** — berkas di repo, data produksi, commit/push, maupun perilaku pratinjau. Query baca, menjalankan tes, dan memeriksa log bukan perubahan. Temuan yang berisiko disampaikan apa adanya beserta pilihan dan akibatnya. |
+
 ## Penyimpangan dari PRD (diputuskan bersama lewat instruksi pengguna)
 
 | Hal | PRD | Implementasi | Alasan |
@@ -28,8 +35,8 @@ Aturan 5 PRD: dependensi baru hanya masuk bila alasannya dicatat di berkas ini.
 | `leaflet` | PRD: peta penandaan lokasi di checkout, tile OSM gratis. |
 | `vitest` | PRD: logika uang, jadwal, stok, signature wajib bertes. |
 | `@biomejs/biome` | PRD: lint dan format satu alat. |
-| SvelteKit, Svelte, adapter-auto, vite, typescript, svelte-check | PRD: tumpukan inti (adapter-auto → otomatis memakai adapter-vercel di Vercel; adapter-cloudflare dibuang karena menyalakan runtime workerd tambahan dan menyumbang port pratinjau ekstra). |
-| — | Aturan lingkungan (keputusan pemilik, 2026-11-16) | Pratinjau Arena dijalankan dari server **development** (`npm run dev`); **produksi = Vercel** dan **hanya pemilik** yang menaikkan production dari Vercel secara manual. Jangan menyajikan build produksi di pratinjau dan jangan men-deploy tanpa perintah pemilik. |
+| SvelteKit, Svelte, adapter-auto, adapter-cloudflare, vite, typescript, svelte-check | PRD: tumpukan inti. `vite build` memakai adapter-cloudflare (target produksi = Cloudflare Workers); adapter-auto dipakai pada build Vercel/Netlify (jalur rollback) dan pada `vite dev`. |
+| — | Aturan lingkungan (keputusan pemilik, 2026-11-16; dikoreksi 2026-12-03) | Pratinjau Arena dijalankan dari server **development** (`npm run dev`). **Produksi = Cloudflare Workers** (Worker `kurmaplus` → `kurmaplus.com`; deploy lewat Cloudflare Builds setelah PR digabung ke `main`, lihat `GO-LIVE.md`) — dikoreksi 2026-12-03 atas jawaban pemilik: produksi berjalan di Cloudflare Workers, bukan Vercel. Jangan menyajikan build produksi di pratinjau dan jangan men-deploy tanpa perintah pemilik. |
 | — | Klien dev stabil (vite.config) | Middleware `devStableClient` menyajikan `/@vite/client` pengganti (tanpa websocket/ping/muat ulang) dan `/_app/version.json` yang stabil, khusus server dev | Klien Vite bawaan memuat ulang halaman sendiri saat koneksi putus-nyambung lewat proksi pratinjau → tampilan "hilang-muncul" berulang. Gaya CSS tetap ter-inject (updateStyle/removeStyle dipertahankan). |
 
 ## Nilai sementara (tanda "(belum ditentukan)" di PRD — diisi pemilik lewat tabel settings sebelum rilis)
@@ -53,3 +60,8 @@ Gejala: halaman ter-SSR rapi, tautan biasa jalan, semua interaksi JS mati; pita 
 
 ## 2026-11-15 — Akselerasi "cuaca lokal": ratakan gelombang modul + memo gzip
 Delay dev preview = 80 permintaan modul bergelombang (tiap lapis import menunggu lapis sebelumnya) × RTT proksi, bukan CPU server (HTML 48ms). Paket: (1) modulepreload di app.html untuk entry.js, app.js, nodes/0..10.js, error-template (URL persis = dedupe) — semua lapis mulai diunduh paralel sejak detik pertama; (2) memoisasi gzip per-isi-modul (LRU 24) — reload tanpa kompresi ulang; (3) server.warmup SEMUA rute. Aset gambar/font: no-cache (304) sejak putaran sebelumnya; kode tetap no-store. Bila kelak menambah/menghapus rute, perbarui daftar node di app.html (preload yang salah = hanya kecil, tidak merusak).
+
+## 2026-12-03 — Aturan pemilik baru + koreksi host produksi
+
+- Aturan pemilik bertambah: kritis dan bertanya dulu sebelum perubahan apa pun (lihat tabel "Aturan pemilik").
+- Koreksi: produksi berjalan di **Cloudflare Workers**, bukan Vercel. Baris "Aturan lingkungan" dan baris dependensi SvelteKit diperbarui. `vite.config.ts` (adapter-cloudflare untuk `vite build`) dan `GO-LIVE.md` sudah sesuai dengan keadaan ini; Vercel hanya jalur rollback.
