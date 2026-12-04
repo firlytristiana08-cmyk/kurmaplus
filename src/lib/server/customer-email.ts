@@ -95,42 +95,42 @@ export function buildOrderPaidEmail(
     .map(
       (item) =>
         `<tr>
-          <td style="padding:6px 0;border-bottom:1px solid #efe7dc;font-size:14px;color:#2b1e16;">${item.qty}x ${escapeHtml(item.name)}</td>
-          <td style="padding:6px 0;border-bottom:1px solid #efe7dc;font-size:14px;color:#2b1e16;text-align:right;white-space:nowrap;">${escapeHtml(formatRupiah(item.priceIdr * item.qty))}</td>
+          <td style="padding:6px 0;border-bottom:1px solid #e7dac3;font-size:14px;color:#241710;">${item.qty}x ${escapeHtml(item.name)}</td>
+          <td style="padding:6px 0;border-bottom:1px solid #e7dac3;font-size:14px;color:#241710;text-align:right;white-space:nowrap;">${escapeHtml(formatRupiah(item.priceIdr * item.qty))}</td>
         </tr>`,
     )
     .join("");
 
   const html = `<!doctype html>
 <html lang="id">
-<body style="margin:0;padding:24px 12px;background:#f7f2eb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#2b1e16;line-height:1.5;">
-  <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e7ddd0;border-radius:14px;overflow:hidden;">
-    <div style="background:#3a2417;color:#ffffff;padding:20px 24px;">
+<body style="margin:0;padding:24px 12px;background:#f4ede0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#241710;line-height:1.5;">
+  <div style="max-width:560px;margin:0 auto;background:#fffdf8;border:1px solid #e7dac3;border-radius:16px;overflow:hidden;">
+    <div style="background:#241710;color:#fffdf8;padding:20px 24px;">
       <div style="font-size:12px;letter-spacing:0.12em;text-transform:uppercase;opacity:0.85;">KURMAPLUS</div>
-      <h1 style="margin:6px 0 0;font-size:20px;font-weight:700;">Pembayaran Lunas</h1>
+      <h1 style="margin:6px 0 0;font-size:20px;font-weight:700;color:#fffdf8;">Pembayaran Lunas</h1>
     </div>
     <div style="padding:24px;">
       <p style="margin:0 0 14px;font-size:15px;">Halo <strong>${escapeHtml(order.customerName)}</strong>,</p>
-      <p style="margin:0 0 18px;font-size:14px;color:#4e3c30;">
+      <p style="margin:0 0 18px;font-size:14px;color:#63574f;">
         Terima kasih, pembayaran Anda sudah kami terima. Simpan informasi berikut untuk mengecek status pengemasan dan pengiriman kapan saja:
       </p>
 
-      <div style="background:#fbf7f1;border:1px solid #e2d4c3;border-radius:10px;padding:16px;margin-bottom:20px;">
-        <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:#7a604d;margin-bottom:4px;">No. Invoice / Kode Pesanan (salin kode ini)</div>
-        <div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:22px;font-weight:700;letter-spacing:0.1em;color:#2b1e16;margin-bottom:14px;">${escapeHtml(order.code)}</div>
+      <div style="background:#f4ede0;border:1px solid #e7dac3;border-radius:12px;padding:16px;margin-bottom:20px;">
+        <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:#63574f;margin-bottom:4px;">No. Invoice / Kode Pesanan (salin kode ini)</div>
+        <div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:22px;font-weight:700;letter-spacing:0.1em;color:#241710;margin-bottom:14px;">${escapeHtml(order.code)}</div>
 
-        <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:#7a604d;margin-bottom:4px;">Nomor WhatsApp untuk Cek Pesanan</div>
-        <div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:16px;font-weight:600;color:#2b1e16;">${escapeHtml(order.customerPhone)}</div>
-        ${tail4 ? `<div style="font-size:13px;color:#6c5443;margin-top:2px;">atau masukkan 4 digit terakhir: <strong>${escapeHtml(tail4)}</strong></div>` : ""}
+        <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:#63574f;margin-bottom:4px;">Nomor WhatsApp untuk Cek Pesanan</div>
+        <div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:16px;font-weight:600;color:#241710;">${escapeHtml(order.customerPhone)}</div>
+        ${tail4 ? `<div style="font-size:13px;color:#63574f;margin-top:2px;">atau masukkan 4 digit terakhir: <strong>${escapeHtml(tail4)}</strong></div>` : ""}
 
         <div style="margin-top:16px;">
-          <a href="${escapeHtml(trackUrl)}" style="display:inline-block;background:#5a3825;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:10px 18px;border-radius:8px;margin-right:8px;margin-bottom:8px;">Cek / Lacak Pesanan</a>
-          <a href="${escapeHtml(orderUrl)}" style="display:inline-block;background:#ffffff;color:#5a3825;border:1px solid #cdbba6;text-decoration:none;font-weight:600;font-size:14px;padding:9px 16px;border-radius:8px;margin-bottom:8px;">Lihat Pesanan Langsung</a>
+          <a href="${escapeHtml(trackUrl)}" style="display:inline-block;background:#ab3710;color:#fffdf8;text-decoration:none;font-weight:700;font-size:14px;padding:10px 18px;border-radius:12px;margin-right:8px;margin-bottom:8px;">Cek / Lacak Pesanan</a>
+          <a href="${escapeHtml(orderUrl)}" style="display:inline-block;background:#fffdf8;color:#241710;border:1px solid #e7dac3;text-decoration:none;font-weight:700;font-size:14px;padding:9px 16px;border-radius:12px;margin-bottom:8px;">Lihat Pesanan Langsung</a>
         </div>
       </div>
 
-      <h2 style="margin:0 0 8px;font-size:15px;color:#2b1e16;">Ringkasan Pesanan</h2>
-      <table style="width:100%;border-collapse:collapse;margin-bottom:12px;">
+      <h2 style="margin:0 0 8px;font-size:15px;color:#241710;">Ringkasan Pesanan</h2>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:14px;">
         <tbody>${htmlItems}</tbody>
         <tfoot>
           <tr>
@@ -140,11 +140,11 @@ export function buildOrderPaidEmail(
         </tfoot>
       </table>
 
-      <div style="font-size:13px;color:#5b4739;background:#faf8f5;border-radius:8px;padding:12px 14px;">
-        <div><strong>Kurir:</strong> ${escapeHtml(order.courier)}</div>
-        <div><strong>Jadwal kirim:</strong> ${escapeHtml(deliveryLabel)}</div>
-        <div><strong>Alamat:</strong> ${escapeHtml(order.address)}, ${escapeHtml(order.city)}</div>
-        ${whatsappClean !== "" ? `<div style="margin-top:6px;"><strong>WhatsApp toko:</strong> ${escapeHtml(whatsappClean)}</div>` : ""}
+      <div style="font-size:13px;color:#63574f;border-top:1px solid #e7dac3;padding-top:12px;">
+        <div><strong style="color:#241710;">Kurir:</strong> ${escapeHtml(order.courier)}</div>
+        <div><strong style="color:#241710;">Jadwal kirim:</strong> ${escapeHtml(deliveryLabel)}</div>
+        <div><strong style="color:#241710;">Alamat:</strong> ${escapeHtml(order.address)}, ${escapeHtml(order.city)}</div>
+        ${whatsappClean !== "" ? `<div style="margin-top:6px;"><strong style="color:#241710;">WhatsApp toko:</strong> ${escapeHtml(whatsappClean)}</div>` : ""}
       </div>
     </div>
   </div>

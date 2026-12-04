@@ -706,7 +706,7 @@ button.is-busy::after {
 	font-weight: 700;
 	line-height: 1.35;
 	text-align: left;
-	box-shadow: 0 6px 24px rgba(45, 38, 75, 0.16);
+	box-shadow: 0 6px 24px rgb(36 23 16 / 0.18);
 }
 
 /* Nada galat: warna rus/rputih agar langsung terbaca sebagai masalah. */

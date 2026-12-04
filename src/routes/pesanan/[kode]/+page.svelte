@@ -360,7 +360,7 @@
 
 	.modal {
 		background: var(--paper);
-		border: 1px solid #d0c9c5;
+		border: 1px solid #cec7bc;
 		border: 1px solid color-mix(in srgb, var(--ink) 18%, var(--paper));
 		border-radius: var(--radius-m);
 		padding: 1.5rem;

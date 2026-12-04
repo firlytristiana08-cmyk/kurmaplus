@@ -495,7 +495,7 @@ import { goto } from '$app/navigation';
 		width: 8px;
 		height: 8px;
 		border-radius: 50%;
-		background: #c2bbbb;
+		background: #c0b7ac;
 		background: color-mix(in srgb, var(--ink) 25%, var(--paper));
 	}
 
@@ -512,7 +512,8 @@ import { goto } from '$app/navigation';
 		position: fixed;
 		inset: 0;
 		z-index: 80;
-		background: rgba(20, 16, 32, 0.92);
+		background: rgba(36, 23, 16, 0.92);
+		background: color-mix(in srgb, var(--ink) 92%, transparent);
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -535,6 +536,11 @@ import { goto } from '$app/navigation';
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
+	}
+
+	.lightbox-close:focus-visible {
+		outline: 3px solid var(--paper);
+		outline-offset: 2px;
 	}
 
 	.lightbox-track {
@@ -575,7 +581,8 @@ import { goto } from '$app/navigation';
 		position: fixed;
 		inset: 0;
 		z-index: 90;
-		background: rgba(20, 16, 32, 0.55);
+		background: rgba(36, 23, 16, 0.55);
+		background: color-mix(in srgb, var(--ink) 55%, transparent);
 		display: flex;
 		align-items: center;
 		justify-content: center;

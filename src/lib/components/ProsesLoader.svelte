@@ -18,7 +18,7 @@
 	.loader-overlay {
 		position: fixed;
 		inset: 0;
-		background: rgba(45, 38, 75, 0.45);
+		background: rgba(36, 23, 16, 0.45);
 		background: color-mix(in srgb, var(--ink) 45%, transparent);
 		display: flex;
 		align-items: center;
@@ -29,7 +29,7 @@
 
 	.loader-panel {
 		background: var(--paper);
-		border: 1px solid #d0c9c5;
+		border: 1px solid #cec7bc;
 		border: 1px solid color-mix(in srgb, var(--ink) 18%, var(--paper));
 		border-radius: 12px;
 		padding: 1.5rem 1.75rem;

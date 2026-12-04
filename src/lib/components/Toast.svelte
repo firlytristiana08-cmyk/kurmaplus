@@ -85,13 +85,13 @@
 		color: #fff;
 		font-size: 0.9375rem;
 		font-weight: 600;
-		box-shadow: 0 8px 28px rgb(0 0 0 / 0.28);
+		box-shadow: 0 8px 28px rgb(36 23 16 / 0.28);
 		max-width: min(20rem, 100%);
 		text-align: center;
 	}
 
 	.toast.error {
-		background: #9a2a1e;
+		background: var(--brick);
 	}
 
 	/* Hormati preferensi pembaca yang memilih animasi minimal. */
