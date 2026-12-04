@@ -1,4 +1,6 @@
 import { json, type RequestHandler } from "@sveltejs/kit";
+import { publicBaseUrl } from "#lib/server/base-url";
+import { sendCustomerPaidEmail } from "#lib/server/customer-email";
 import {
   expireOrderByInvoice,
   getOrderByCode,
@@ -11,7 +13,7 @@ import { notifyOwnerPaid } from "#lib/server/notify";
 
 // Notifikasi DOKU (FR-12): signature diverifikasi dari isi mentah, event
 // ganda hanya diproses sekali, balasan 200 segera.
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async ({ request, url }) => {
   const config = loadDokuConfig(process.env);
   if (!config) {
     return json({ message: "Kunci DOKU belum diatur" }, { status: 503 });
@@ -62,23 +64,31 @@ export const POST: RequestHandler = async ({ request }) => {
   if (payload.transaction?.status === "SUCCESS" && payload.order?.invoice_number) {
     const paid = await markPaidByInvoice(payload.order.invoice_number, now);
     if (paid) {
-      // AD-23: beri tahu pemilik setelah 200 — kegagalan kirim tidak boleh
-      // menggagalkan pemrosesan pembayaran, dan tanpa data pribadi.
+      // AD-23 & email pelanggan: dijalankan setelah status lunas tercatat;
+      // di-await dengan batas waktu singkat agar runtime Worker tidak memutus
+      // fetch sebelum terkirim, namun tetap gagal-aman (selalu balas 200 ke DOKU).
       const code = payload.order.invoice_number;
-      Promise.all([getOrderByCode(code), getSettings()])
-        .then(([order, settings]) => {
-          if (!order) return false;
-          return notifyOwnerPaid(
-            {
-              code,
-              itemCount: order.items.reduce((n, item) => n + item.qty, 0),
-              deliveryDate: order.deliveryDate,
-            },
-            settings.notify_chat_id ?? "",
-            process.env.TELEGRAM_BOT_TOKEN,
-          );
-        })
-        .catch(() => false);
+      const baseUrl = publicBaseUrl(url.origin);
+      try {
+        const [order, settings] = await Promise.all([getOrderByCode(code), getSettings()]);
+        if (order) {
+          const shopWhatsapp = settings.shop_whatsapp ?? settings.whatsapp_owner ?? "";
+          await Promise.all([
+            notifyOwnerPaid(
+              {
+                code,
+                itemCount: order.items.reduce((n, item) => n + item.qty, 0),
+                deliveryDate: order.deliveryDate,
+              },
+              settings.notify_chat_id ?? "",
+              process.env.TELEGRAM_BOT_TOKEN,
+            ).catch(() => false),
+            sendCustomerPaidEmail(order, { baseUrl, shopWhatsapp }).catch(() => false),
+          ]);
+        }
+      } catch {
+        // Kegagalan notifikasi tidak boleh menggagalkan konfirmasi pembayaran.
+      }
     }
   }
 

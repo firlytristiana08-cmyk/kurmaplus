@@ -1,5 +1,6 @@
 import { type Actions, error, fail, redirect } from "@sveltejs/kit";
 import { publicBaseUrl } from "#lib/server/base-url";
+import { sendCustomerPaidEmail } from "#lib/server/customer-email";
 import {
   expireStaleOrders,
   getOrderByCode,
@@ -34,9 +35,15 @@ export const load = async ({ params, url }): Promise<OrderPageData> => {
     try {
       const status = await checkStatus(dokuConfig, order.code, now);
       if (status.transactionStatus === "SUCCESS") {
-        await markPaidByInvoice(order.code, now);
+        const paid = await markPaidByInvoice(order.code, now);
         order.status = "paid";
         order.paidAt = now.toISOString();
+        if (paid) {
+          await sendCustomerPaidEmail(order, {
+            baseUrl: publicBaseUrl(url.origin),
+            shopWhatsapp: settings.shop_whatsapp ?? settings.whatsapp_owner ?? "",
+          }).catch(() => false);
+        }
       }
     } catch {
       // Notifikasi yang terlambat tetap akan tiba; tampilan memakai status tersimpan.

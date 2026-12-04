@@ -13,6 +13,8 @@ import {
   adminSetShipping,
 } from "#lib/server/admin";
 import { requireAdmin } from "#lib/server/admin-auth";
+import { publicBaseUrl } from "#lib/server/base-url";
+import { sendCustomerPaidEmailByCode } from "#lib/server/customer-email";
 import { expireStaleOrders, getSettings } from "#lib/server/db";
 import { checkStatus, loadDokuConfig } from "#lib/server/doku";
 import type { Actions, PageServerLoad } from "./$types";
@@ -69,7 +71,7 @@ export const actions: Actions = {
     if (!result.ok) return fail(400, { message: result.error });
     return { done: true, ...(await freshOrder(params.kode)) };
   },
-  bayar_manual: async ({ cookies, request, params }) => {
+  bayar_manual: async ({ cookies, request, params, url }) => {
     const session = await requireAdmin(cookies);
     const form = await request.formData();
     const result = await adminManualPaid(
@@ -78,6 +80,7 @@ export const actions: Actions = {
       session.email,
     );
     if (!result.ok) return fail(400, { message: result.error });
+    await sendCustomerPaidEmailByCode(params.kode, publicBaseUrl(url.origin)).catch(() => false);
     return { done: true, ...(await freshOrder(params.kode)) };
   },
   // Ongkir disimpan sebagai: nominal + satu tombol konfirmasi. Nominal yang

@@ -1,0 +1,211 @@
+// Email konfirmasi pembayaran ke pelanggan via Resend HTTP API.
+//
+// Aturan:
+// - Dikirim hanya setelah status pesanan berubah ke `paid` (lunas).
+// - Memuat No. Invoice (kode pesanan) + nomor WhatsApp (beserta 4 digit
+//   terakhirnya) yang dibutuhkan di halaman /lacak, serta tautan langsung.
+// - Kegagalan kirim atau RESEND_API_KEY yang kosong TIDAK boleh menggagalkan
+//   konfirmasi pembayaran.
+import { formatDateId, formatRupiah } from "#lib/format";
+import { getOrderByCode, getSettings, type OrderDetail } from "./db";
+
+const RESEND_ENDPOINT = "https://api.resend.com/emails";
+const DEFAULT_FROM = "KURMAPLUS <admin@kurmaplus.com>";
+const DEFAULT_REPLY_TO = "admin@kurmaplus.com";
+const SEND_TIMEOUT_MS = 4500;
+
+export interface CustomerEmailContent {
+  subject: string;
+  html: string;
+  text: string;
+}
+
+export interface SendCustomerEmailOptions {
+  baseUrl: string;
+  shopWhatsapp?: string;
+  apiKey?: string;
+  from?: string;
+  replyTo?: string;
+  fetchFn?: typeof fetch;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function normalizeBaseUrl(rawBaseUrl: string): string {
+  return rawBaseUrl.replace(/\/+$/, "");
+}
+
+function phoneTail4(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  return digits.slice(-4);
+}
+
+/** Menyusun isi email HTML + teks biasa untuk konfirmasi pesanan lunas. */
+export function buildOrderPaidEmail(
+  order: OrderDetail,
+  options: Pick<SendCustomerEmailOptions, "baseUrl" | "shopWhatsapp">,
+): CustomerEmailContent {
+  const baseUrl = normalizeBaseUrl(options.baseUrl);
+  const trackUrl = `${baseUrl}/lacak`;
+  const orderUrl = `${baseUrl}/pesanan/${encodeURIComponent(order.code)}`;
+  const tail4 = phoneTail4(order.customerPhone);
+  const deliveryLabel = formatDateId(order.deliveryDate);
+  const totalLabel = formatRupiah(order.totalIdr);
+  const whatsappClean = (options.shopWhatsapp ?? "").trim();
+
+  const subject = `[KURMAPLUS] Pembayaran Lunas — No. Invoice ${order.code}`;
+
+  const textItems = order.items
+    .map((item) => `- ${item.qty}x ${item.name} (${formatRupiah(item.priceIdr * item.qty)})`)
+    .join("\n");
+
+  const textLines = [
+    `Halo ${order.customerName},`,
+    "",
+    `Terima kasih, pembayaran Anda untuk pesanan ${order.code} sudah kami terima (LUNAS).`,
+    "",
+    "=== DATA UNTUK CEK / LACAK PESANAN ===",
+    `No. Invoice / Kode Pesanan : ${order.code}`,
+    `Nomor WhatsApp             : ${order.customerPhone}${tail4 ? ` (4 digit terakhir: ${tail4})` : ""}`,
+    `Halaman Lacak Pesanan      : ${trackUrl}`,
+    `Lihat Pesanan Langsung     : ${orderUrl}`,
+    "",
+    "Salin No. Invoice dan isi nomor WhatsApp di atas pada halaman Lacak Pesanan kapan saja untuk memantau status pengemasan dan pengiriman.",
+    "",
+    "=== RINGKASAN PESANAN ===",
+    textItems,
+    `Total dibayar : ${totalLabel}`,
+    `Kurir         : ${order.courier}`,
+    `Jadwal kirim  : ${deliveryLabel}`,
+    `Alamat tujuan : ${order.address}, ${order.city}`,
+    ...(whatsappClean !== "" ? ["", `Butuh bantuan? Hubungi WhatsApp toko: ${whatsappClean}`] : []),
+    "",
+    "Salam hangat,",
+    "KURMAPLUS",
+  ];
+
+  const htmlItems = order.items
+    .map(
+      (item) =>
+        `<tr>
+          <td style="padding:6px 0;border-bottom:1px solid #efe7dc;font-size:14px;color:#2b1e16;">${item.qty}x ${escapeHtml(item.name)}</td>
+          <td style="padding:6px 0;border-bottom:1px solid #efe7dc;font-size:14px;color:#2b1e16;text-align:right;white-space:nowrap;">${escapeHtml(formatRupiah(item.priceIdr * item.qty))}</td>
+        </tr>`,
+    )
+    .join("");
+
+  const html = `<!doctype html>
+<html lang="id">
+<body style="margin:0;padding:24px 12px;background:#f7f2eb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#2b1e16;line-height:1.5;">
+  <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e7ddd0;border-radius:14px;overflow:hidden;">
+    <div style="background:#3a2417;color:#ffffff;padding:20px 24px;">
+      <div style="font-size:12px;letter-spacing:0.12em;text-transform:uppercase;opacity:0.85;">KURMAPLUS</div>
+      <h1 style="margin:6px 0 0;font-size:20px;font-weight:700;">Pembayaran Lunas</h1>
+    </div>
+    <div style="padding:24px;">
+      <p style="margin:0 0 14px;font-size:15px;">Halo <strong>${escapeHtml(order.customerName)}</strong>,</p>
+      <p style="margin:0 0 18px;font-size:14px;color:#4e3c30;">
+        Terima kasih, pembayaran Anda sudah kami terima. Simpan informasi berikut untuk mengecek status pengemasan dan pengiriman kapan saja:
+      </p>
+
+      <div style="background:#fbf7f1;border:1px solid #e2d4c3;border-radius:10px;padding:16px;margin-bottom:20px;">
+        <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:#7a604d;margin-bottom:4px;">No. Invoice / Kode Pesanan (salin kode ini)</div>
+        <div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:22px;font-weight:700;letter-spacing:0.1em;color:#2b1e16;margin-bottom:14px;">${escapeHtml(order.code)}</div>
+
+        <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:#7a604d;margin-bottom:4px;">Nomor WhatsApp untuk Cek Pesanan</div>
+        <div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:16px;font-weight:600;color:#2b1e16;">${escapeHtml(order.customerPhone)}</div>
+        ${tail4 ? `<div style="font-size:13px;color:#6c5443;margin-top:2px;">atau masukkan 4 digit terakhir: <strong>${escapeHtml(tail4)}</strong></div>` : ""}
+
+        <div style="margin-top:16px;">
+          <a href="${escapeHtml(trackUrl)}" style="display:inline-block;background:#5a3825;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:10px 18px;border-radius:8px;margin-right:8px;margin-bottom:8px;">Cek / Lacak Pesanan</a>
+          <a href="${escapeHtml(orderUrl)}" style="display:inline-block;background:#ffffff;color:#5a3825;border:1px solid #cdbba6;text-decoration:none;font-weight:600;font-size:14px;padding:9px 16px;border-radius:8px;margin-bottom:8px;">Lihat Pesanan Langsung</a>
+        </div>
+      </div>
+
+      <h2 style="margin:0 0 8px;font-size:15px;color:#2b1e16;">Ringkasan Pesanan</h2>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:12px;">
+        <tbody>${htmlItems}</tbody>
+        <tfoot>
+          <tr>
+            <td style="padding:10px 0 0;font-size:15px;font-weight:700;">Total Dibayar</td>
+            <td style="padding:10px 0 0;font-size:15px;font-weight:700;text-align:right;white-space:nowrap;">${escapeHtml(totalLabel)}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <div style="font-size:13px;color:#5b4739;background:#faf8f5;border-radius:8px;padding:12px 14px;">
+        <div><strong>Kurir:</strong> ${escapeHtml(order.courier)}</div>
+        <div><strong>Jadwal kirim:</strong> ${escapeHtml(deliveryLabel)}</div>
+        <div><strong>Alamat:</strong> ${escapeHtml(order.address)}, ${escapeHtml(order.city)}</div>
+        ${whatsappClean !== "" ? `<div style="margin-top:6px;"><strong>WhatsApp toko:</strong> ${escapeHtml(whatsappClean)}</div>` : ""}
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  return { subject, html, text: textLines.join("\n") };
+}
+
+/** Mengirim email lunas ke pelanggan lewat Resend. Selalu gagal-aman (return boolean). */
+export async function sendCustomerPaidEmail(
+  order: OrderDetail,
+  options: SendCustomerEmailOptions,
+): Promise<boolean> {
+  const recipient = (order.email ?? "").trim();
+  const apiKey = (options.apiKey ?? process.env.RESEND_API_KEY ?? "").trim();
+  if (recipient === "" || apiKey === "") return false;
+
+  const from = (options.from ?? process.env.EMAIL_FROM ?? DEFAULT_FROM).trim();
+  const replyTo = (options.replyTo ?? DEFAULT_REPLY_TO).trim();
+  const fetchFn = options.fetchFn ?? fetch;
+  const content = buildOrderPaidEmail(order, options);
+
+  try {
+    const response = await fetchFn(RESEND_ENDPOINT, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${apiKey}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [recipient],
+        reply_to: replyTo,
+        subject: content.subject,
+        html: content.html,
+        text: content.text,
+      }),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Helper praktis saat pemanggil hanya punya kode pesanan (mis. aksi bayar manual admin). */
+export async function sendCustomerPaidEmailByCode(
+  code: string,
+  baseUrl: string,
+  apiKey?: string,
+): Promise<boolean> {
+  try {
+    const [order, settings] = await Promise.all([getOrderByCode(code), getSettings()]);
+    if (!order) return false;
+    return await sendCustomerPaidEmail(order, {
+      baseUrl,
+      shopWhatsapp: settings.shop_whatsapp ?? settings.whatsapp_owner ?? "",
+      apiKey,
+    });
+  } catch {
+    return false;
+  }
+}
