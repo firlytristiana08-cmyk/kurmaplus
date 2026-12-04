@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { clearDirectBuy } from '#lib/cart.svelte';
+	import { invalidateAll } from '$app/navigation';
+	import { onMount } from 'svelte';
+	import { cart, clearCheckoutSession } from '#lib/cart.svelte';
 	import { formatDateId, formatDateTimeId, formatRupiah } from '#lib/format';
 	import { STATUS_LABEL_ID, type OrderStatus } from '#lib/order-status';
 	import PageFooter from '#lib/components/PageFooter.svelte';
@@ -14,8 +16,24 @@
 	const isPending = $derived(order.status === 'pending_payment');
 
 	$effect(() => {
-		// Pesanan berhasil dibuat / dilihat: sesi beli langsung tidak dipakai lagi.
-		clearDirectBuy();
+		// Pesanan berhasil dibuat / dilihat: bersihkan sisa sesi checkout agar
+		// kembali lewat tombol Back tidak memicu kirim ulang.
+		clearCheckoutSession();
+		cart.sync();
+	});
+
+	onMount(() => {
+		const onPageShow = (event: PageTransitionEvent): void => {
+			loading = false;
+			cart.sync();
+			if (event.persisted) {
+				void invalidateAll();
+			}
+		};
+		window.addEventListener('pageshow', onPageShow);
+		return () => {
+			window.removeEventListener('pageshow', onPageShow);
+		};
 	});
 	const statusLabel = $derived(STATUS_LABEL_ID[order.status]);
 	const badgeClass = $derived(

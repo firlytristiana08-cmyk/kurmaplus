@@ -1,11 +1,33 @@
+<script module lang="ts">
+	let hasInternalHistory = false;
+
+	export function recordInternalNavigation(): void {
+		hasInternalHistory = true;
+	}
+</script>
+
 <script lang="ts">
 	// Tombol teks "Kembali" dengan ikon di awal, berada di luar navbar.
 	// `href` = tujuan cadangan bila tidak ada riwayat peramban (mis. halaman anak admin).
 	let { href = '/', fixed = false }: { href?: string; fixed?: boolean } = $props();
+
+	function canGoBackSafely(): boolean {
+		if (window.history.length <= 1) return false;
+		if (hasInternalHistory) return true;
+		try {
+			return (
+				document.referrer !== '' &&
+				new URL(document.referrer).origin === window.location.origin
+			);
+		} catch {
+			return false;
+		}
+	}
+
 	function goBack(event: MouseEvent): void {
 		// fixed: selalu ke href (mis. halaman rangkuman pesanan → beranda),
 		// jangan kembali ke halaman bayar/form checkout lewat riwayat.
-		if (!fixed && window.history.length > 1) {
+		if (!fixed && canGoBackSafely()) {
 			event.preventDefault();
 			window.history.back();
 		}

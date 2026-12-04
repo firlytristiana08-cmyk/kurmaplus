@@ -3,6 +3,8 @@
 	import { formatDateId, formatRupiah, formatWeight } from '#lib/format';
 	import {
 		backupCart,
+		CHECKOUT_DRAFT_KEY,
+		CHECKOUT_SUBMITTED_KEY,
 		commitPurchased,
 		cart,
 		readDirectBuy,
@@ -32,6 +34,7 @@
 	let pinSet = $state(false);
 	let mapMessage = $state('');
 	let formNotice = $state('');
+	let justSubmitted = $state(false);
 	// Kategori form (dropdown): default tertutup.
 	let kontakOpen = $state(false);
 	let lokasiOpen = $state(false);
@@ -121,8 +124,8 @@
 	};
 
 	const DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
-	const SUBMITTED_KEY = 'kurma-checkout-submitted';
-	const DRAFT_KEY = 'kurma-checkout-draft';
+	const SUBMITTED_KEY = CHECKOUT_SUBMITTED_KEY;
+	const DRAFT_KEY = CHECKOUT_DRAFT_KEY;
 
 	function draftOf(): CheckoutDraft {
 		return {
@@ -202,6 +205,7 @@
 			sessionStorage.removeItem(SUBMITTED_KEY);
 			restoreDraft();
 		} else if (sessionStorage.getItem(SUBMITTED_KEY)) {
+			justSubmitted = true;
 			clearDraft();
 		} else {
 			restoreDraft();
@@ -233,11 +237,12 @@
 			return;
 		}
 		// Pesanan akan dibuat: item yang dibeli keluar dari keranjang (cegah
-		// terbeli dua kali). Pemotongan ditulis langsung ke penyimpanan tanpa
-		// render supaya form tetap terhubung saat dikirim; cadangan dipakai
-		// untuk memulihkan bila ternyata pesanan gagal dibuat.
-		backupCart(cart.items);
-		commitPurchased(rows.map((row) => ({ productId: row.productId, qty: row.qty })));
+		// terbeli dua kali). Mode "Beli langsung" (?beli=1) tidak menyentuh
+		// isi keranjang yang sudah ada.
+		if (!data.directMode) {
+			backupCart(cart.items);
+			commitPurchased(rows.map((row) => ({ productId: row.productId, qty: row.qty })));
+		}
 		// Catat isian terakhir untuk pemulihan bila submit gagal di server, dan
 		// tandai bahwa pesanan sudah dikirim agar isian lama tidak dipulihkan.
 		saveDraft();
@@ -346,9 +351,16 @@
 	}
 
 	onMount(() => {
-		// Kembali dari cache (mis. tombol back setelah halaman bayar): sembunyikan overlay.
+		// Kembali dari cache/halaman bayar (bfcache/DOKU): sembunyikan overlay,
+		// sinkronkan keranjang dari penyimpanan, dan tandai bila baru saja submit.
 		const onPageShow = (): void => {
 			loading = false;
+			cart.sync();
+			directBuy = data.directMode ? readDirectBuy() : null;
+			if (sessionStorage.getItem(SUBMITTED_KEY)) {
+				justSubmitted = true;
+				clearDraft();
+			}
 		};
 		window.addEventListener('pageshow', onPageShow);
 		return () => {
@@ -373,15 +385,35 @@
 		<div class="error-box" role="alert">{formNotice}</div>
 	{/if}
 
-	{#if rows.length === 0}
-		{#if data.directMode && directBuy === null}
+	{#if justSubmitted || rows.length === 0}
+		{#if form?.code}
 			<p class="muted">
-				Sesi beli langsung sudah berakhir — pilih produknya lagi untuk membeli langsung.
+				Pesanan <strong>{form.code}</strong> sudah tersimpan. Buka halaman pesanan untuk
+				melanjutkan pembayaran.
 			</p>
+			<div class="post-submit-actions">
+				<a class="btn" href={`/pesanan/${form.code}`}>Lihat pesanan {form.code}</a>
+				<a class="btn btn-secondary" href="/katalog">Kembali ke katalog</a>
+			</div>
+		{:else if justSubmitted}
+			<p class="muted">
+				Pesanan Anda baru saja dikirim ke halaman pembayaran. Cek status atau lanjutkan pembayaran
+				melalui menu Lacak pesanan.
+			</p>
+			<div class="post-submit-actions">
+				<a class="btn" href="/lacak">Lacak pesanan</a>
+				<a class="btn btn-secondary" href="/katalog">Kembali ke katalog</a>
+			</div>
 		{:else}
-			<p class="muted">Keranjang masih kosong.</p>
+			{#if data.directMode && directBuy === null}
+				<p class="muted">
+					Sesi beli langsung sudah berakhir — pilih produknya lagi untuk membeli langsung.
+				</p>
+			{:else}
+				<p class="muted">Keranjang masih kosong.</p>
+			{/if}
+			<a class="btn" href="/katalog">Pilih kurma</a>
 		{/if}
-		<a class="btn" href="/katalog">Pilih kurma</a>
 	{:else}
 		{#if !data.storeOpen}
 			<div class="error-box" role="alert">
@@ -597,7 +629,7 @@
 </main>
 
 <!-- Bilah tombol di luar .wrap agar lebarnya rata kiri-kanan seperti halaman lain. -->
-{#if rows.length > 0}
+{#if !justSubmitted && rows.length > 0}
 	<div class="sticky-bar" use:stickyBar>
 		<div class="sticky-inner">
 			<button
@@ -756,5 +788,11 @@
 		font-size: 1.125rem;
 		padding-top: 0.5rem;
 		border-top: 1px solid var(--sand);
+	}
+
+	.post-submit-actions {
+		display: grid;
+		gap: 0.625rem;
+		margin-top: 0.75rem;
 	}
 </style>

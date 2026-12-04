@@ -1,16 +1,43 @@
 <script lang="ts">
+	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
+	import { CART_STORAGE_KEY, cart } from '#lib/cart.svelte';
+	import { recordInternalNavigation } from '#lib/components/BackLink.svelte';
 	import '../app.css';
 
 	let { children } = $props();
 
+	afterNavigate(({ from }) => {
+		if (from) {
+			recordInternalNavigation();
+		}
+		cart.sync();
+	});
+
 	onMount(() => {
+		cart.sync();
+		const onPageShow = (): void => {
+			cart.sync();
+		};
+		const onStorage = (event: StorageEvent): void => {
+			if (event.key === CART_STORAGE_KEY || event.key === null) {
+				cart.sync();
+			}
+		};
+		window.addEventListener('pageshow', onPageShow);
+		window.addEventListener('storage', onStorage);
+
 		// Penanda untuk panel diagnostik preview (lihat src/app.html).
 		if (import.meta.env.DEV) {
 			(window as typeof window & { __kurmaHydrated?: boolean }).__kurmaHydrated = true;
 			window.dispatchEvent(new Event('kurma:hydrated'));
 		}
+
+		return () => {
+			window.removeEventListener('pageshow', onPageShow);
+			window.removeEventListener('storage', onStorage);
+		};
 	});
 
 	if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {

@@ -7,6 +7,7 @@ export interface CartItem {
 }
 
 const STORAGE_KEY = "kurmaplus-cart";
+export const CART_STORAGE_KEY = STORAGE_KEY;
 
 function sanitizeItems(parsed: unknown): CartItem[] | null {
   if (!Array.isArray(parsed)) {
@@ -45,9 +46,26 @@ class CartState {
 
   hydrate(): void {
     if (!this.#hydrated && typeof window !== "undefined") {
-      this.items = readStorage();
-      this.#hydrated = true;
+      this.sync();
     }
+  }
+
+  /** Sinkronkan state reaktif dengan localStorage (dipakai saat navigasi Back/bfcache/tab lain). */
+  sync(): void {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const next = readStorage();
+    const unchanged =
+      next.length === this.items.length &&
+      next.every(
+        (item, index) =>
+          item.productId === this.items[index].productId && item.qty === this.items[index].qty,
+      );
+    if (!unchanged) {
+      this.items = next;
+    }
+    this.#hydrated = true;
   }
 
   setItems(items: CartItem[]): void {
@@ -56,6 +74,7 @@ class CartState {
   }
 
   add(productId: number, qty: number): void {
+    clearSubmittedFlag();
     const existing = this.items.find((item) => item.productId === productId);
     if (existing) {
       // Item yang sudah ada: jumlah bertambah, posisi tetap.
@@ -68,6 +87,7 @@ class CartState {
   }
 
   setQty(productId: number, qty: number): void {
+    clearSubmittedFlag();
     if (qty < 1) {
       this.remove(productId);
       return;
@@ -110,7 +130,9 @@ export const cart = new CartState();
 // Pembelian langsung (tombol "Beli langsung"): daftar item terpisah dari
 // keranjang, dipakai untuk satu kali checkout lalu dibuang.
 const DIRECT_KEY = "kurmaplus-direct-buy";
-const BACKUP_KEY = "kurmaplus-cart-backup";
+const BACKUP_KEY = "kurma-cart-backup";
+export const CHECKOUT_SUBMITTED_KEY = "kurma-checkout-submitted";
+export const CHECKOUT_DRAFT_KEY = "kurma-checkout-draft";
 
 export function readDirectBuy(): CartItem[] | null {
   try {
@@ -123,7 +145,18 @@ export function readDirectBuy(): CartItem[] | null {
   }
 }
 
+function clearSubmittedFlag(): void {
+  try {
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem(CHECKOUT_SUBMITTED_KEY);
+    }
+  } catch {
+    /* abaikan */
+  }
+}
+
 export function setDirectBuy(items: CartItem[]): void {
+  clearSubmittedFlag();
   try {
     window.sessionStorage.setItem(DIRECT_KEY, JSON.stringify(items));
   } catch {
@@ -175,6 +208,17 @@ export function restoreCartBackup(): void {
     if (items) {
       cart.setItems(items);
     }
+  } catch {
+    /* abaikan */
+  }
+}
+
+export function clearCheckoutSession(): void {
+  clearDirectBuy();
+  try {
+    window.sessionStorage.removeItem(BACKUP_KEY);
+    window.sessionStorage.removeItem(CHECKOUT_SUBMITTED_KEY);
+    window.sessionStorage.removeItem(CHECKOUT_DRAFT_KEY);
   } catch {
     /* abaikan */
   }
