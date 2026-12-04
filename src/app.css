@@ -52,8 +52,8 @@
 	   --redup-lemah  = pemisah/label sangat kecil (3,91:1) — bukan untuk isi.
 	   Nilai heksadesimal ditulis LEBIH DULU sebagai fallback: peramban tanpa
 	   color-mix() jatuh ke warna yang sama, bukan ke warna warisan. */
-	--redup: #73685f;
-	--redup: color-mix(in srgb, var(--ink) 62%, var(--paper));
+	--redup: #63574f;
+	--redup: color-mix(in srgb, var(--ink) 70%, var(--paper));
 	--redup-lemah: #877e78;
 	--redup-lemah: color-mix(in srgb, var(--ink) 55%, var(--paper));
 
@@ -131,6 +131,7 @@ h3 {
 
 p {
 	margin: 0 0 0.75rem;
+	text-wrap: pretty;
 }
 
 a {

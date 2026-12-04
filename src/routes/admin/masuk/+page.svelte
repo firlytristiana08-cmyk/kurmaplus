@@ -34,7 +34,7 @@
 		</div>
 	{:else if data.isDev}
 		<div class="surface">
-			<p class="info-box">
+			<p class="muted">
 				Mode pengembangan — masuk memakai sesi demo pemilik. Login Supabase Auth (email dan
 				password) aktif di produksi.
 			</p>

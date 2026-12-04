@@ -203,7 +203,7 @@
 		justify-content: center;
 		gap: 0.25rem;
 		background: color-mix(in srgb, var(--sand) 55%, var(--card));
-		color: var(--redup-lemah);
+		color: var(--redup);
 		font-size: 0.6875rem;
 		line-height: 1.2;
 		text-align: center;
@@ -257,7 +257,7 @@
 
 	.habis-label {
 		font-weight: 700;
-		color: #9a2a1e;
+		color: var(--brick);
 	}
 
 	.sisa {
@@ -267,8 +267,8 @@
 	.tambah {
 		display: grid;
 		place-items: center;
-		width: 2.5rem;
-		height: 2.5rem;
+		width: 2.75rem;
+		height: 2.75rem;
 		border: 0;
 		border-radius: 999px;
 		background: var(--rust);

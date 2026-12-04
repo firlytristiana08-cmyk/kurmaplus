@@ -187,9 +187,9 @@
 				</div>
 			{/if}
 		</dl>
-		<div class="info-box">
+		<p class="courier-note">
 			Ongkir {order.courier} dibayar pemesan saat barang datang, tidak termasuk total pesanan ini.
-		</div>
+		</p>
 	</section>
 
 	{#if whatsappUrl}
@@ -307,6 +307,14 @@
 		margin: 0 0 0.875rem;
 	}
 
+	.courier-note {
+		margin: 0;
+		padding-top: 0.75rem;
+		border-top: 1px solid var(--sand);
+		font-size: 0.875rem;
+		color: var(--redup);
+	}
+
 	.detail-list div {
 		display: flex;
 		justify-content: space-between;
@@ -341,7 +349,7 @@
 	.modal-backdrop {
 		position: fixed;
 		inset: 0;
-		background: rgba(45, 38, 75, 0.45);
+		background: rgba(36, 23, 16, 0.45);
 		background: color-mix(in srgb, var(--ink) 45%, transparent);
 		display: flex;
 		align-items: center;
