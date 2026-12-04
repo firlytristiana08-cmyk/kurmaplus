@@ -61,35 +61,31 @@
 
 	const rows = $derived.by(() => {
 		const found: {
-			variantId: number;
+			productId: number;
 			name: string;
-			label: string;
 			weightGrams: number;
 			priceIdr: number;
 			qty: number;
 			stock: number;
 		}[] = [];
 		for (const item of data.directMode ? (directBuy ?? []) : cart.items) {
-			for (const product of data.products) {
-				const variant = product.variants.find((candidate) => candidate.id === item.variantId);
-				if (variant) {
-					found.push({
-						variantId: item.variantId,
-						name: product.name,
-						label: variant.label,
-						weightGrams: variant.weightGrams,
-						priceIdr: variant.priceIdr,
-						qty: item.qty,
-						stock: variant.stock
-					});
-				}
+			const product = data.products.find((candidate) => candidate.id === item.productId);
+			if (product) {
+				found.push({
+					productId: item.productId,
+					name: product.name,
+					weightGrams: product.weightGrams,
+					priceIdr: product.priceIdr,
+					qty: item.qty,
+					stock: product.stock
+				});
 			}
 		}
 		return found;
 	});
 
 	const subtotal = $derived(rows.reduce((sum, row) => sum + row.priceIdr * row.qty, 0));
-	const itemsJson = $derived(JSON.stringify(rows.map((row) => ({ variantId: row.variantId, qty: row.qty }))));
+	const itemsJson = $derived(JSON.stringify(rows.map((row) => ({ productId: row.productId, qty: row.qty }))));
 
 	const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 	// Status kategori: terisi lengkap DAN formatnya benar (aturan server diikuti).
@@ -241,7 +237,7 @@
 		// render supaya form tetap terhubung saat dikirim; cadangan dipakai
 		// untuk memulihkan bila ternyata pesanan gagal dibuat.
 		backupCart(cart.items);
-		commitPurchased(rows.map((row) => ({ variantId: row.variantId, qty: row.qty })));
+		commitPurchased(rows.map((row) => ({ productId: row.productId, qty: row.qty })));
 		// Catat isian terakhir untuk pemulihan bila submit gagal di server, dan
 		// tandai bahwa pesanan sudah dikirim agar isian lama tidak dipulihkan.
 		saveDraft();
@@ -583,9 +579,9 @@
 			<section aria-labelledby="ringkasan-heading">
 				<h2 id="ringkasan-heading">Ringkasan</h2>
 				<ul class="summary-list">
-					{#each rows as row (row.variantId)}
+					{#each rows as row (row.productId)}
 						<li>
-							<span>{row.name} {formatWeight(row.weightGrams)} × {row.qty}</span>
+							<span>{row.name} × {row.qty}</span>
 							<span class="tabular">{formatRupiah(row.priceIdr * row.qty)}</span>
 						</li>
 					{/each}

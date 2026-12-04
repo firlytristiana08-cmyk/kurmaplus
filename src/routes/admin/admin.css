@@ -651,6 +651,7 @@ a.product-line {
 .photo-thumb {
 	width: 84px;
 	height: 84px;
+	aspect-ratio: 1 / 1;
 	object-fit: cover;
 	border: 1px solid var(--sand);
 	border-radius: var(--radius-s);

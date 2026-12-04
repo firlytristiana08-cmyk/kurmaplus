@@ -119,12 +119,29 @@ describe("migrasi 0010: penjaga duplikasi galeri", () => {
   });
 });
 
-describe("migrasi 0014: RLS Postgres untuk semua tabel", () => {
-  it("menandai 0014_enable_rls.sql sebagai postgresOnly dan mencakup seluruh tabel", () => {
+describe("migrasi 0014–0016: RLS dan produk tunggal", () => {
+  it("menandai 0014 dan 0016 sebagai postgresOnly", () => {
     const rls = MIGRASI.find((m) => m.name === "0014_enable_rls.sql");
     expect(rls?.postgresOnly).toBe(true);
     expect(rls?.statements).toHaveLength(13);
-    expect(rls?.statements).toContain("ALTER TABLE orders ENABLE ROW LEVEL SECURITY");
-    expect(rls?.statements).toContain("ALTER TABLE admin_users ENABLE ROW LEVEL SECURITY");
+    const rlsRebuilt = MIGRASI.find((m) => m.name === "0016_enable_rls_rebuilt.sql");
+    expect(rlsRebuilt?.postgresOnly).toBe(true);
+    expect(rlsRebuilt?.statements).toHaveLength(3);
+  });
+
+  it("0015 membongkar tabel variants dan memindahkan atribut ke products", () => {
+    const db = siapkan();
+    jalankan(db);
+    const variantsTable = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'variants'")
+      .get();
+    expect(variantsTable).toBeUndefined();
+    const cols = db.prepare("SELECT name FROM pragma_table_info('products')").all() as {
+      name: string;
+    }[];
+    const colNames = cols.map((c) => c.name);
+    expect(colNames).toContain("weight_grams");
+    expect(colNames).toContain("price_idr");
+    expect(colNames).toContain("stock");
   });
 });

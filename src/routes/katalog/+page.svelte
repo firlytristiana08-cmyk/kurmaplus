@@ -25,9 +25,9 @@
 	// barangnya hanya sedang habis.
 	const habis = (stok: number) => stok <= 0;
 
-	function tambah(variantId: number, nama: string, stok: number): void {
+	function tambah(productId: number, nama: string, stok: number): void {
 		if (habis(stok)) return;
-		cart.add(variantId, 1);
+		cart.add(productId, 1);
 		window.dispatchEvent(
 			new CustomEvent('kurma:toast', {
 				detail: { message: `${nama} masuk keranjang`, tone: 'ok' },
@@ -51,8 +51,8 @@
 	</section>
 
 	<ul class="varian-list">
-		{#each data.kartu as kartu (kartu.variantId)}
-			{@const nama = `${kartu.productName} ${kartu.label}`}
+		{#each data.kartu as kartu (kartu.productId)}
+			{@const nama = kartu.productName}
 			{@const kosong = habis(kartu.stock)}
 			<li>
 				<!-- Seluruh area card adalah tautan ke halaman produk. Tombol "+"
@@ -114,7 +114,7 @@
 							onclick={(event) => {
 								event.preventDefault();
 								event.stopPropagation();
-								tambah(kartu.variantId, nama, kartu.stock);
+								tambah(kartu.productId, nama, kartu.stock);
 							}}
 						>
 							<svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
@@ -180,13 +180,18 @@
 
 	.foto {
 		position: relative;
+		width: 7rem;
+		height: 7rem;
+		aspect-ratio: 1 / 1;
+		overflow: hidden;
+		border-radius: calc(var(--radius-l) - 0.375rem);
 	}
 
 	.foto img,
 	.foto-kosong {
 		width: 100%;
+		height: 100%;
 		aspect-ratio: 1 / 1;
-		border-radius: calc(var(--radius-l) - 0.375rem);
 		object-fit: cover;
 		display: block;
 	}
@@ -294,6 +299,11 @@
 
 		.kartu.kosong {
 			grid-template-columns: 5.5rem 1fr;
+		}
+
+		.foto {
+			width: 5.5rem;
+			height: 5.5rem;
 		}
 	}
 </style>

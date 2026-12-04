@@ -1,6 +1,4 @@
 <script lang="ts">
-	// Ubah produk (tugas 116): detail, foto galeri (satu kolom unggah, boleh
-	// banyak), varian, stok, dan hapus produk — semuanya di halaman ini.
 	import { enhance } from '$app/forms';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import { adminEnhance } from '#lib/admin-feedback';
@@ -77,22 +75,6 @@
 				}
 			}}
 		>
-			<!-- Foto bisa milik PRODUK (hanya untuk galeri halaman produk) atau
-			     milik VARIAN tertentu (tampil di card katalog varian itu). Foto
-			     produk tidak dipakai card katalog. -->
-			<div class="field">
-				<label for="foto-varian">Foto untuk</label>
-				<select id="foto-varian" name="variant_id">
-					<option value="">Produk (galeri)</option>
-					{#each data.variants as variant (variant.id)}
-						<option value={variant.id}>{variant.label}</option>
-					{/each}
-				</select>
-				<p class="hint">
-					Pilih varian agar foto muncul di card katalog ukuran itu. Foto produk hanya tampil di
-					halaman produk; card katalog varian yang belum punya foto menampilkan "Belum ada foto".
-				</p>
-			</div>
 			<PhotoPicker bind:photos />
 			{#each photos as photo, index (index)}
 				<input type="hidden" name="photos" value={JSON.stringify(photo)} />
@@ -103,12 +85,11 @@
 		</form>
 	</div>
 
-	<!-- Detail -->
+	<!-- Detail & Harga -->
 	<div class="section-head">
-		<h2>Detail</h2>
+		<h2>Detail &amp; harga</h2>
 	</div>
 	<form class="surface" method="POST" action="?/detail" use:enhance={adminEnhance()}>
-		<input type="hidden" name="product_id" value={data.product.id} />
 		<div class="field">
 			<label for="nama-{data.product.id}">Nama produk</label>
 			<input id="nama-{data.product.id}" name="name" type="text" value={data.product.name} required />
@@ -116,6 +97,30 @@
 		<div class="field">
 			<label for="desc-{data.product.id}">Deskripsi (tampil di halaman produk)</label>
 			<textarea id="desc-{data.product.id}" name="description" rows="5" required>{data.product.description}</textarea>
+		</div>
+		<div class="field-inline">
+			<label for="weight-{data.product.id}" class="muted">Berat (gram)</label>
+			<input
+				id="weight-{data.product.id}"
+				class="input-s"
+				name="weight"
+				type="number"
+				min="1"
+				step="1"
+				value={data.product.weight_grams}
+				required
+			/>
+			<label for="price-{data.product.id}" class="muted">Harga (Rp)</label>
+			<input
+				id="price-{data.product.id}"
+				class="input-m"
+				name="price"
+				type="text"
+				inputmode="numeric"
+				value={data.product.price_idr}
+				required
+			/>
+			<span class="variant-price tabular">{formatRupiah(data.product.price_idr)}</span>
 		</div>
 		<div class="field">
 			<label for="sort-{data.product.id}">Urutan tampil di katalog (kecil = lebih dulu)</label>
@@ -133,106 +138,36 @@
 		</div>
 	</form>
 
-	<!-- Varian & stok -->
+	<!-- Stok -->
 	<div class="section-head">
-		<h2>Varian &amp; stok</h2>
+		<h2>Stok</h2>
 	</div>
-	{#each data.variants as variant (variant.id)}
-		<div class="surface variant-card">
-			<div class="variant-body">
-				<form method="POST" action="?/varian" use:enhance={adminEnhance()}>
-					<input type="hidden" name="variant_id" value={variant.id} />
-					<div class="field-inline">
-						<input
-							class="input-m"
-							name="label"
-							type="text"
-							value={variant.label}
-							aria-label="Nama ukuran varian"
-						/>
-						<input
-							class="input-s"
-							name="weight"
-							type="number"
-							min="1"
-							step="1"
-							value={variant.weight_grams}
-							aria-label="Berat {variant.label} dalam gram"
-						/>
-						<span class="muted unit">gram</span>
-						<span class="variant-price tabular">{formatRupiah(variant.price_idr)}</span>
-					</div>
-					<div class="row-l2 tabular">
-						Stok tersedia {variant.stock} · terkunci {variant.locked}
-						{#if !variant.is_active}<span class="badge badge-off">Nonaktif</span>{/if}
-						{#if variant.stock < data.threshold}
-							<span class="badge badge-alert">
-								<svg class="mk" viewBox="0 0 12 12" aria-hidden="true"><path d="M0.5 0.5 11.5 11.5M11.5 0.5 0.5 11.5" stroke="currentColor" stroke-width="2.4" /></svg>
-								Stok menipis
-							</span>
-						{/if}
-					</div>
-					<div class="btn-row">
-						<input
-							class="input-m"
-							name="price"
-							type="text"
-							inputmode="numeric"
-							value={variant.price_idr}
-							aria-label="Harga {variant.label}"
-						/>
-						<button class="btn-mini" type="submit">Simpan</button>
-						<button class="btn-mini" type="submit" name="active" value={variant.is_active ? '0' : '1'}>
-							{variant.is_active ? 'Nonaktifkan' : 'Aktifkan'}
-						</button>
-					</div>
-				</form>
-				<form
-					method="POST"
-					action="?/stok"
-					use:enhance={adminEnhance('Stok disesuaikan.', { reset: true })}
-					onsubmit={(event) => {
-						const reason = event.currentTarget.querySelector<HTMLInputElement>('input[name="reason"]');
-						if (!reason || reason.value.trim() === '') {
-							event.preventDefault();
-							window.alert('Alasan penyesuaian stok wajib diisi.');
-						}
-					}}
-				>
-					<input type="hidden" name="variant_id" value={variant.id} />
-					<div class="btn-row">
-						<input class="input-xs" name="delta" type="number" step="1" value="0" aria-label="Selisih stok" />
-						<input class="input-grow" name="reason" type="text" placeholder="Alasan (wajib)" aria-label="Alasan penyesuaian" />
-						<button class="btn-mini is-rust" type="submit">Sesuaikan stok</button>
-					</div>
-				</form>
-				<form
-					method="POST"
-					action="?/hapus"
-					use:enhance={adminEnhance('Varian dihapus.')}
-					onsubmit={(event) => {
-						if (!window.confirm(`Hapus varian ${variant.label}? Hanya bisa bila belum punya riwayat pesanan/stok.`)) {
-							event.preventDefault();
-						}
-					}}
-				>
-					<input type="hidden" name="variant_id" value={variant.id} />
-					<button class="btn-mini" type="submit">Hapus varian</button>
-				</form>
-			</div>
-		</div>
-	{/each}
-
 	<div class="surface">
-		<form method="POST" action="?/tambah" use:enhance={adminEnhance('Varian baru ditambahkan.', { reset: true })}>
-			<input type="hidden" name="product_id" value={data.product.id} />
-			<h2 class="card-title">Tambah varian baru</h2>
-			<div class="field-inline">
-				<input class="input-m" name="label" type="text" placeholder="Ukuran, mis. 500 gr" aria-label="Nama ukuran baru" required />
-				<input class="input-s" name="weight" type="number" min="1" step="1" placeholder="Berat (gram)" aria-label="Berat gram" required />
-				<input class="input-m" name="price" type="text" inputmode="numeric" placeholder="Harga (rupiah)" aria-label="Harga baru" required />
-				<input class="input-s" name="stock" type="number" min="0" step="1" placeholder="Stok awal" aria-label="Stok awal" required />
-				<button class="btn-mini is-rust" type="submit">Tambah varian</button>
+		<div class="row-l2 tabular">
+			Stok tersedia {data.product.stock} · terkunci {data.product.locked}
+			{#if data.product.stock < data.threshold}
+				<span class="badge badge-alert">
+					<svg class="mk" viewBox="0 0 12 12" aria-hidden="true"><path d="M0.5 0.5 11.5 11.5M11.5 0.5 0.5 11.5" stroke="currentColor" stroke-width="2.4" /></svg>
+					Stok menipis
+				</span>
+			{/if}
+		</div>
+		<form
+			method="POST"
+			action="?/stok"
+			use:enhance={adminEnhance('Stok disesuaikan.', { reset: true })}
+			onsubmit={(event) => {
+				const reason = event.currentTarget.querySelector<HTMLInputElement>('input[name="reason"]');
+				if (!reason || reason.value.trim() === '') {
+					event.preventDefault();
+					window.alert('Alasan penyesuaian stok wajib diisi.');
+				}
+			}}
+		>
+			<div class="btn-row">
+				<input class="input-xs" name="delta" type="number" step="1" value="0" aria-label="Selisih stok" />
+				<input class="input-grow" name="reason" type="text" placeholder="Alasan (wajib)" aria-label="Alasan penyesuaian" />
+				<button class="btn-mini is-rust" type="submit">Sesuaikan stok</button>
 			</div>
 		</form>
 	</div>
@@ -243,15 +178,15 @@
 	</div>
 	<div class="surface">
 		<p class="muted">
-			Hapus permanen menghilangkan produk, seluruh varian, foto, dan riwayat stoknya. Item
-			pesanan lama tetap tersimpan. Tidak bisa dibatalkan.
+			Hapus permanen menghilangkan produk, foto, dan riwayat stoknya. Item pesanan lama tetap
+			tersimpan. Tidak bisa dibatalkan.
 		</p>
 		<form
 			method="POST"
 			action="?/hapus_produk"
 			use:enhance={adminEnhance('Produk dihapus.')}
 			onsubmit={(event) => {
-				if (!window.confirm(`Hapus produk ${data.product.name} beserta seluruh variannya? Tidak bisa dibatalkan.`)) {
+				if (!window.confirm(`Hapus produk ${data.product.name}? Tidak bisa dibatalkan.`)) {
 					event.preventDefault();
 				}
 			}}

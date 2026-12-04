@@ -62,3 +62,28 @@ export function parsePhotoInput(raw: string): PhotoTiers {
   }
   return { sm: "", md: "", lg: v };
 }
+
+export interface SquareCropRect {
+  sx: number;
+  sy: number;
+  side: number;
+}
+
+/** Hitung kotak potong tengah 1:1 untuk gambar berukuran berapa pun. */
+export function squareCropRect(width: number, height: number): SquareCropRect {
+  const side = Math.max(1, Math.min(Math.floor(width), Math.floor(height)));
+  return {
+    sx: Math.max(0, Math.floor((width - side) / 2)),
+    sy: Math.max(0, Math.floor((height - side) / 2)),
+    side,
+  };
+}
+
+/** Hitung ukuran sisi persegi per tingkat tanpa memperbesar gambar asli. */
+export function squareTierDims(
+  side: number,
+  widths: readonly number[] = [600, 1200, 1600],
+): number[] {
+  const clamped = Math.max(1, Math.floor(side));
+  return widths.map((w) => Math.min(w, clamped));
+}

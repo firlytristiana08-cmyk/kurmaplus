@@ -14,7 +14,7 @@ const admin = await import("./admin");
 
 const now = new Date("2026-11-16T10:00:00Z");
 
-async function newOrder(code: string, variantId: number, qty: number): Promise<void> {
+async function newOrder(code: string, productId: number, qty: number): Promise<void> {
   const result = await db.createOrder({
     code,
     customerName: "Tes Admin",
@@ -26,7 +26,7 @@ async function newOrder(code: string, variantId: number, qty: number): Promise<v
     courier: "Grab",
     deliveryDate: "2026-11-21",
     note: null,
-    items: [{ variantId, qty }],
+    items: [{ productId, qty }],
     now,
     paymentTimeoutMinutes: 60,
   });
@@ -90,14 +90,14 @@ describe("admin: perpindahan status (BA-01..BA-05)", () => {
     const before = await db.getSettings();
     expect(before).toBeTruthy();
     await admin.adminChangeStatus("TESTAAAA", "packed", { actor: "tes", now });
-    const stockBefore = await variantStock(1);
+    const stockBefore = await productStock(1);
     const result = await admin.adminChangeStatus("TESTAAAA", "cancelled", {
       actor: "tes",
       reason: "pembeli batal",
       restoreStock: true,
     });
     expect(result.ok).toBe(true);
-    const stockAfter = await variantStock(1);
+    const stockAfter = await productStock(1);
     expect(stockAfter).toBe(stockBefore + 1);
     const detail = await admin.adminOrderDetail("TESTAAAA");
     expect(detail?.status).toBe("cancelled");
@@ -119,10 +119,10 @@ describe("admin: perpindahan status (BA-01..BA-05)", () => {
   });
 });
 
-async function variantStock(variantId: number): Promise<number> {
+async function productStock(productId: number): Promise<number> {
   const dbi = await db.getDb();
-  const row = await dbi.get<{ stock: number }>("SELECT stock FROM variants WHERE id = ?", [
-    variantId,
+  const row = await dbi.get<{ stock: number }>("SELECT stock FROM products WHERE id = ?", [
+    productId,
   ]);
   return row?.stock ?? -1;
 }
@@ -137,10 +137,10 @@ describe("admin: stok, ongkir, tanggal, pengaturan", () => {
     expect(noReason.ok).toBe(false);
     const tooMuch = await admin.adminAdjustStock(2, -100000, "habis semua", "tes");
     expect(tooMuch.ok).toBe(false);
-    const stockBefore = await variantStock(2);
+    const stockBefore = await productStock(2);
     const ok = await admin.adminAdjustStock(2, -2, "koreksi opname", "tes");
     expect(ok.ok).toBe(true);
-    expect(await variantStock(2)).toBe(stockBefore - 2);
+    expect(await productStock(2)).toBe(stockBefore - 2);
   });
 
   it("ongkir: nominal divalidasi dan bisa dikonfirmasi (BA-06)", async () => {
@@ -320,15 +320,17 @@ describe("admin: stok, ongkir, tanggal, pengaturan", () => {
       {
         name: "Produk Tes Hapus",
         description: "Hanya untuk tes.",
+        weightGrams: 1000,
+        priceIdr: 50000,
+        stock: 2,
         photos: [{ sm: "", md: "", lg: "data:image/webp;base64,AAAA" }],
-        variants: [{ label: "1 kg", weightGrams: 1000, priceIdr: 50000, stock: 2 }],
       },
       "tes",
       now,
     );
     expect(created.ok).toBe(true);
     if (!created.ok) return;
-    await newOrder("TESTHPS1", created.variantIds[0], 1);
+    await newOrder("TESTHPS1", created.productId, 1);
     const removed = await admin.adminDeleteProduct(created.productId, "tes", now);
     expect(removed.ok).toBe(true);
     const detail = await admin.adminOrderDetail("TESTHPS1");
@@ -339,7 +341,7 @@ describe("admin: stok, ongkir, tanggal, pengaturan", () => {
   });
 });
 
-describe("admin: manajemen detail produk & varian (tugas 90)", () => {
+describe("admin: manajemen detail & foto produk", () => {
   beforeAll(async () => {
     await db.getDb();
   });
@@ -350,12 +352,14 @@ describe("admin: manajemen detail produk & varian (tugas 90)", () => {
     rmSync(tempDir, { recursive: true, force: true });
   });
 
-  it("detail produk keseluruhan bisa diubah dan tercatat di audit", async () => {
+  it("detail produk, berat, dan harga bisa diubah dan tercatat di audit", async () => {
     const ok = await admin.adminUpdateProduct(
       1,
       {
         name: "Kurma Sukari Premium",
         description: "Deskripsi baru hasil suntingan admin.",
+        weightGrams: 1200,
+        priceIdr: 70000,
         sortOrder: 7,
         isBestSeller: true,
       },
@@ -367,10 +371,17 @@ describe("admin: manajemen detail produk & varian (tugas 90)", () => {
     const row = await dbi.get<{
       name: string;
       description: string;
+      weight_grams: number;
+      price_idr: number;
       sort_order: number;
       is_best_seller: number;
-    }>("SELECT name, description, sort_order, is_best_seller FROM products WHERE id = 1", []);
+    }>(
+      "SELECT name, description, weight_grams, price_idr, sort_order, is_best_seller FROM products WHERE id = 1",
+      [],
+    );
     expect(row?.name).toBe("Kurma Sukari Premium");
+    expect(row?.weight_grams).toBe(1200);
+    expect(row?.price_idr).toBe(70000);
     expect(row?.sort_order).toBe(7);
     expect(row?.is_best_seller).toBe(1);
     const added = await admin.adminAddProductPhotos(
@@ -389,61 +400,8 @@ describe("admin: manajemen detail produk & varian (tugas 90)", () => {
     expect(removedPhoto.ok).toBe(true);
     const invalid = await admin.adminUpdateProduct(1, { name: "  " }, "tes", now);
     expect(invalid.ok).toBe(false);
-  });
-
-  it("nama dan berat varian bisa diubah", async () => {
-    const ok = await admin.adminUpdateVariant(
-      1,
-      { label: "500 gram", weightGrams: 550 },
-      "tes",
-      now,
-    );
-    expect(ok.ok).toBe(true);
-    const dbi = await db.getDb();
-    const row = await dbi.get<{ label: string; weight_grams: number }>(
-      "SELECT label, weight_grams FROM variants WHERE id = 1",
-      [],
-    );
-    expect(row?.label).toBe("500 gram");
-    expect(row?.weight_grams).toBe(550);
-    const bad = await admin.adminUpdateVariant(1, { weightGrams: 0 }, "tes", now);
-    expect(bad.ok).toBe(false);
-  });
-
-  it("varian baru bisa ditambah; hapus terlindungi bila ada riwayat", async () => {
-    const created = await admin.adminCreateVariant(
-      2,
-      { label: "2 kg", weightGrams: 2000, priceIdr: 500000, stock: 3 },
-      "tes",
-      now,
-    );
-    expect(created.ok).toBe(true);
-    const dbi = await db.getDb();
-    const row = await dbi.get<{ id: number; stock: number }>(
-      "SELECT id, stock FROM variants WHERE product_id = 2 AND label = '2 kg'",
-      [],
-    );
-    expect(row?.stock).toBe(3);
-    // Varian yang sudah punya riwayat pesanan tidak boleh dihapus.
-    const blockedOrder = await admin.adminDeleteVariant(1, "tes", now);
-    expect(blockedOrder.ok).toBe(false);
-    // Varian baru dengan stok awal punya riwayat pergerakan — juga dilindungi.
-    const blockedMove = await admin.adminDeleteVariant(row?.id ?? -1, "tes", now);
-    expect(blockedMove.ok).toBe(false);
-    // Varian tanpa riwayat apa pun boleh dihapus bersih.
-    const clean = await admin.adminCreateVariant(
-      2,
-      { label: "Uji bersih", weightGrams: 1, priceIdr: 1000, stock: 0 },
-      "tes",
-      now,
-    );
-    expect(clean.ok).toBe(true);
-    const cleanRow = await dbi.get<{ id: number }>(
-      "SELECT id FROM variants WHERE product_id = 2 AND label = 'Uji bersih'",
-      [],
-    );
-    const deleted = await admin.adminDeleteVariant(cleanRow?.id ?? -1, "tes", now);
-    expect(deleted.ok).toBe(true);
+    const badWeight = await admin.adminUpdateProduct(1, { weightGrams: 0 }, "tes", now);
+    expect(badWeight.ok).toBe(false);
   });
 
   it("daftar pesanan: paling baru di atas (created_at DESC)", async () => {
@@ -464,7 +422,7 @@ describe("admin: manajemen detail produk & varian (tugas 90)", () => {
         courier: "Grab",
         deliveryDate: "2026-11-21",
         note: null,
-        items: [{ variantId: 1, qty: 1 }],
+        items: [{ productId: 1, qty: 1 }],
         now: at,
         paymentTimeoutMinutes: 60,
       });
@@ -478,58 +436,17 @@ describe("admin: manajemen detail produk & varian (tugas 90)", () => {
     const waktu = list.rows.map((row) => row.createdAt);
     expect(waktu).toEqual([...waktu].sort().reverse());
   });
-  // ---- Foto per varian: urutan tiap kelompok terpisah & tidak bertabrakan ----
-  const foto = (nama: string) => ({ sm: "", md: "", lg: `data:image/webp;base64,${nama}` });
 
-  it("foto varian mendapat sort_order sendiri mulai 0", async () => {
+  it("foto baru bertambah urut sort_order tanpa menimpa foto sebelumnya", async () => {
     const dbi = await db.getDb();
-    // Produk 1 sudah punya satu foto produk dari tes sebelumnya (sort_order 0).
-    const varian = await dbi.get<{ id: number }>(
-      "SELECT id FROM variants WHERE product_id = 1 ORDER BY id LIMIT 1",
-      [],
-    );
-    const variantId = varian?.id ?? 0;
-    const ok = await admin.adminAddProductPhotos(1, [foto("VV")], "tes", now, variantId);
-    expect(ok.ok).toBe(true);
-
-    const rows = await dbi.all<{ variant_id: number | null; sort_order: number }>(
-      "SELECT variant_id, sort_order FROM product_photos WHERE product_id = 1 ORDER BY variant_id, sort_order",
-      [],
-    );
-    const milikVarian = rows.filter((r) => r.variant_id === variantId);
-    expect(milikVarian.map((r) => r.sort_order)).toEqual([0]);
-  });
-
-  it("foto KEDUA pada kelompok yang sama lanjut ke 1, bukan mengulang 0", async () => {
-    // Regresi: `MAX(sort_order)` = 0 adalah nilai SAH, tetapi `Number(0) || -1`
-    // membacanya sebagai -1 dan memberi foto kedua sort_order 0 lagi. Dua foto
-    // berurutan sama membuat urutan galeri bergantung pada id, bukan pilihan
-    // admin.
-    const dbi = await db.getDb();
-    const varian = await dbi.get<{ id: number }>(
-      "SELECT id FROM variants WHERE product_id = 1 ORDER BY id LIMIT 1",
-      [],
-    );
-    const variantId = varian?.id ?? 0;
-    const ok = await admin.adminAddProductPhotos(1, [foto("WW")], "tes", now, variantId);
+    const foto = (nama: string) => ({ sm: "", md: "", lg: `data:image/webp;base64,${nama}` });
+    const ok = await admin.adminAddProductPhotos(1, [foto("VV"), foto("WW")], "tes", now);
     expect(ok.ok).toBe(true);
 
     const rows = await dbi.all<{ sort_order: number }>(
-      "SELECT sort_order FROM product_photos WHERE product_id = 1 AND variant_id = ? ORDER BY sort_order",
-      [variantId],
-    );
-    expect(rows.map((r) => r.sort_order)).toEqual([0, 1]);
-  });
-
-  it("menolak varian milik produk lain", async () => {
-    const dbi = await db.getDb();
-    // Cari varian yang product_id-nya BUKAN 1.
-    const lain = await dbi.get<{ id: number }>(
-      "SELECT id FROM variants WHERE product_id <> 1 ORDER BY id LIMIT 1",
+      "SELECT sort_order FROM product_photos WHERE product_id = 1 ORDER BY sort_order, id",
       [],
     );
-    if (!lain) return; // data seed hanya satu produk: tidak ada yang diuji
-    const result = await admin.adminAddProductPhotos(1, [foto("XX")], "tes", now, lain.id);
-    expect(result.ok).toBe(false);
+    expect(rows.map((r) => r.sort_order)).toEqual([0, 1, 2, 3, 4]);
   });
 });

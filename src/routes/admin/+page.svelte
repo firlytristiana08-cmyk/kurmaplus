@@ -146,13 +146,13 @@
 	</div>
 	<div class="surface">
 		{#if today.lowStock.length === 0}
-			<p class="muted">Semua varian di atas ambang {today.threshold}.</p>
+			<p class="muted">Semua produk di atas ambang {today.threshold}.</p>
 		{:else}
-			{#each today.lowStock as row (row.variantId)}
+			{#each today.lowStock as row (row.productId)}
 				<div class="row">
 					<div class="row-main">
 						<div class="row-l1">
-							{row.productName} {row.label}
+							{row.productName}
 							<span class="badge badge-alert">
 								<svg class="mk" viewBox="0 0 12 12" aria-hidden="true"><path d="M0.5 0.5 11.5 11.5M11.5 0.5 0.5 11.5" stroke="currentColor" stroke-width="2.4" /></svg>
 								Sisa {row.stock}

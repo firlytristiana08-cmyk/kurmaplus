@@ -34,7 +34,6 @@
 	interface CartRow {
 		item: CartItem;
 		name: string;
-		label: string;
 		weightGrams: number;
 		priceIdr: number;
 		stock: number;
@@ -45,20 +44,17 @@
 	const rows = $derived.by((): CartRow[] => {
 		const found: CartRow[] = [];
 		for (const item of cart.items) {
-			for (const product of data.products) {
-				const variant = product.variants.find((candidate) => candidate.id === item.variantId);
-				if (variant) {
-					found.push({
-						item,
-						name: product.name,
-						label: variant.label,
-						weightGrams: variant.weightGrams,
-						priceIdr: variant.priceIdr,
-						stock: variant.stock,
-						photo: product.photos[0]?.src ?? null,
-						slug: product.slug
-					});
-				}
+			const product = data.products.find((candidate) => candidate.id === item.productId);
+			if (product) {
+				found.push({
+					item,
+					name: product.name,
+					weightGrams: product.weightGrams,
+					priceIdr: product.priceIdr,
+					stock: product.stock,
+					photo: product.photos[0]?.src ?? null,
+					slug: product.slug
+				});
 			}
 		}
 		return found;
@@ -82,7 +78,7 @@
 		<a class="btn" href="/katalog">Pilih kurma</a>
 	{:else}
 		<ul class="cart-list">
-			{#each rows as row (row.item.variantId)}
+			{#each rows as row (row.item.productId)}
 				<li class="cart-row">
 					<img
 						class="thumb"
@@ -104,12 +100,12 @@
 							<p class="error-text">Stok tinggal {row.stock}, kurangi jumlahnya.</p>
 						{/if}
 						<div class="row-actions">
-							<div class="qty-stepper" role="group" aria-label={`Jumlah ${row.name} ${row.label}`}>
+							<div class="qty-stepper" role="group" aria-label={`Jumlah ${row.name}`}>
 								<button
 									type="button"
 									class="qty-btn"
 									aria-label="Kurangi jumlah"
-									onclick={() => cart.setQty(row.item.variantId, row.item.qty - 1)}>−</button
+									onclick={() => cart.setQty(row.item.productId, row.item.qty - 1)}>−</button
 								>
 								<span class="qty-value tabular">{row.item.qty}</span>
 								<button
@@ -117,13 +113,13 @@
 									class="qty-btn"
 									aria-label="Tambah jumlah"
 									disabled={row.item.qty >= Math.min(99, row.stock)}
-									onclick={() => cart.setQty(row.item.variantId, row.item.qty + 1)}>+</button
+									onclick={() => cart.setQty(row.item.productId, row.item.qty + 1)}>+</button
 								>
 							</div>
 							<button
 								type="button"
 								class="remove-btn"
-								onclick={() => cart.remove(row.item.variantId)}>Hapus</button
+								onclick={() => cart.remove(row.item.productId)}>Hapus</button
 							>
 						</div>
 					</div>
@@ -180,6 +176,7 @@
 	.thumb {
 		width: 72px;
 		height: 72px;
+		aspect-ratio: 1 / 1;
 		object-fit: cover;
 		border-radius: var(--radius-s);
 	}

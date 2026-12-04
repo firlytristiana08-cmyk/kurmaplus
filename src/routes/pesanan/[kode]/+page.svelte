@@ -121,7 +121,7 @@
 				pesanan otomatis kedaluwarsa dan stok kembali tersedia.
 			</div>
 			{#if order.checkoutUrl}
-				<a class="btn" href={order.checkoutUrl}>Lanjutkan pembayaran dengan QRIS</a>
+				<a class="btn" href={order.checkoutUrl}>Lanjutkan pembayaran</a>
 			{:else}
 				<form method="POST" action="?/bayar" onsubmit={() => (loading = true)}>
 					<button type="submit" class="btn">Buat halaman bayar baru</button>

@@ -1,8 +1,8 @@
 <script lang="ts">
 	// Pemilih foto produk: satu kolom unggah, banyak foto sekaligus.
-	// Foto dikompres di perangkat menjadi tiga tingkat ukuran responsif
-	// (600/1200/1600px, WebP) supaya pembeli mengunduh yang paling pas.
-	import type { PhotoTiers } from '#lib/photos';
+	// Foto otomatis dipotong persegi 1:1 dari bagian tengah dan dikompres menjadi
+	// tiga tingkat ukuran responsif (600/1200/1600px, WebP).
+	import { type PhotoTiers, squareCropRect, squareTierDims } from '#lib/photos';
 
 	let { photos = $bindable<PhotoTiers[]>([]) } = $props();
 
@@ -20,7 +20,7 @@
 
 	async function fileToTiers(file: File): Promise<PhotoTiers | null> {
 		const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-		const srcMax = Math.max(bitmap.width, bitmap.height);
+		const crop = squareCropRect(bitmap.width, bitmap.height);
 		const canvas = document.createElement('canvas');
 		const ctx = canvas.getContext('2d');
 		if (!ctx) return null;
@@ -28,14 +28,15 @@
 		const encodeDim = (dim: number): string => {
 			const hit = memo.get(dim);
 			if (hit) return hit;
-			canvas.width = Math.max(1, Math.round((bitmap.width * dim) / srcMax));
-			canvas.height = Math.max(1, Math.round((bitmap.height * dim) / srcMax));
-			ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+			canvas.width = dim;
+			canvas.height = dim;
+			ctx.clearRect(0, 0, dim, dim);
+			ctx.drawImage(bitmap, crop.sx, crop.sy, crop.side, crop.side, 0, 0, dim, dim);
 			const url = encodeCanvas(canvas);
 			memo.set(dim, url);
 			return url;
 		};
-		const dims = TIER_WIDTHS.map((w) => Math.min(w, srcMax));
+		const dims = squareTierDims(crop.side, TIER_WIDTHS);
 		// Turunan yang ukurannya sama dengan tingkat di atasnya tidak disimpan
 		// ganda — endpoint jatuh ke tingkat terbesar secara otomatis.
 		return {
@@ -88,7 +89,7 @@
 </script>
 
 <div class="field">
-	<label for="photo-picker">Pilih foto (boleh lebih dari satu)</label>
+	<label for="photo-picker">Pilih foto (boleh lebih dari satu — otomatis dipotong persegi 1:1)</label>
 	<input id="photo-picker" type="file" accept="image/*" multiple onchange={onPicked} />
 	{#if error}<p class="error-box" style="margin: 0.5rem 0 0">{error}</p>{/if}
 	{#if photos.length > 0}

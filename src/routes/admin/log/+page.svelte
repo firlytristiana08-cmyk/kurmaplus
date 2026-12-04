@@ -17,8 +17,9 @@
 		internal_note_saved: 'Catatan internal',
 		refund_noted: 'Pengembalian dana',
 		stock_adjusted: 'Stok disesuaikan',
-		variant_updated: 'Varian diubah',
+		product_created: 'Produk dibuat',
 		product_updated: 'Produk diubah',
+		product_deleted: 'Produk dihapus',
 		settings_updated: 'Pengaturan diubah',
 		orders_exported: 'Ekspor CSV',
 	};
@@ -56,7 +57,7 @@
 	<div class="chip-row">
 		<a class="chip" class:is-active={!filter.entity} href={pageUrl({ objek: null })}>Semua</a>
 		<a class="chip" class:is-active={filter.entity === 'order'} href={pageUrl({ objek: 'order' })}>Pesanan</a>
-		<a class="chip" class:is-active={filter.entity === 'variant'} href={pageUrl({ objek: 'variant' })}>Varian</a>
+		<a class="chip" class:is-active={filter.entity === 'product'} href={pageUrl({ objek: 'product' })}>Produk</a>
 		<a class="chip" class:is-active={filter.entity === 'settings'} href={pageUrl({ objek: 'settings' })}>Pengaturan</a>
 		<a class="chip" class:is-active={filter.entity === 'export'} href={pageUrl({ objek: 'export' })}>Ekspor</a>
 	</div>

@@ -96,6 +96,7 @@ export const actions: Actions = {
         customer: {
           name: order.customerName,
           phone: order.customerPhone,
+          ...(order.email ? { email: order.email } : {}),
           address: order.address,
           city: order.city,
         },

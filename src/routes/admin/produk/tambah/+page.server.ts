@@ -1,5 +1,5 @@
-// Tambah produk baru (tugas 116) — satu halaman khusus, hasilnya langsung
-// diarahkan ke halaman ubah produk yang baru dibuat.
+// Tambah produk baru — satu halaman khusus, hasilnya langsung diarahkan ke
+// halaman ubah produk yang baru dibuat.
 
 import { fail, redirect } from "@sveltejs/kit";
 import { parsePhotoInput } from "#lib/photos";
@@ -16,16 +16,9 @@ export const actions: Actions = {
   buat: async ({ cookies, request }) => {
     const session = await requireAdmin(cookies);
     const form = await request.formData();
-    const labels = form.getAll("v_label").map((v) => String(v ?? ""));
-    const weights = form.getAll("v_weight").map((v) => String(v ?? ""));
-    const prices = form.getAll("v_price").map((v) => String(v ?? ""));
-    const stocks = form.getAll("v_stock").map((v) => String(v ?? ""));
-    const variants = labels.map((label, i) => ({
-      label,
-      weightGrams: Number((weights[i] ?? "").replace(/[^\d]/g, "")),
-      priceIdr: Number((prices[i] ?? "").replace(/[^\d]/g, "")),
-      stock: Number((stocks[i] ?? "").replace(/[^\d]/g, "") || "0"),
-    }));
+    const weightRaw = String(form.get("weight") ?? "").replace(/[^\d]/g, "");
+    const priceRaw = String(form.get("price") ?? "").replace(/[^\d]/g, "");
+    const stockRaw = String(form.get("stock") ?? "").replace(/[^\d]/g, "");
     const photos = form
       .getAll("photos")
       .map((v) => parsePhotoInput(String(v ?? "")))
@@ -34,8 +27,10 @@ export const actions: Actions = {
       {
         name: String(form.get("name") ?? ""),
         description: String(form.get("description") ?? ""),
+        weightGrams: Number(weightRaw || "0"),
+        priceIdr: Number(priceRaw || "0"),
+        stock: Number(stockRaw || "0"),
         photos,
-        variants,
       },
       session.email,
     );

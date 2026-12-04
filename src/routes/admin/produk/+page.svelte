@@ -1,10 +1,9 @@
 <script lang="ts">
-	// Produk — daftar ringkas (tugas 116). Ketuk produk untuk membuka halaman
-	// ubah detail/foto/varian; produk baru lewat halaman Tambah produk.
-	import { formatRupiah } from '#lib/format';
+	// Produk — daftar ringkas. Ketuk produk untuk membuka halaman
+	// ubah detail/foto/harga/stok; produk baru lewat halaman Tambah produk.
+	import { formatRupiah, formatWeight } from '#lib/format';
 
 	let { data } = $props();
-
 
 	let products = $derived.by(() => {
 		const photosByProduct = new Map<number, string>();
@@ -16,7 +15,6 @@
 		return data.products.map((product) => ({
 			...product,
 			photo: photosByProduct.get(product.id) ?? null,
-			variants: data.variants.filter((variant) => variant.product_id === product.id),
 		}));
 	});
 </script>
@@ -29,8 +27,7 @@
 	<header class="admin-head">
 		<h1>Produk</h1>
 		<p class="muted page-sub">
-			Daftar produk beserta varian dan stoknya. Ketuk produk untuk mengubah detail, foto, dan
-			variannya.
+			Daftar produk beserta harga dan stoknya. Ketuk produk untuk mengubah detail, foto, dan stok.
 		</p>
 	</header>
 
@@ -51,12 +48,8 @@
 					{#if !product.is_active}<span class="badge badge-off">Nonaktif</span>{/if}
 				</div>
 				<div class="row-l2 tabular">
-					{#each product.variants as variant (variant.id)}
-						{variant.label} · {formatRupiah(variant.price_idr)} · stok {variant.stock}
-						{#if variant.stock < data.threshold}<span class="badge badge-alert">Stok menipis</span>{/if}
-						{#if !variant.is_active}<span class="badge badge-off">Nonaktif</span>{/if}
-						<br />
-					{/each}
+					{formatWeight(product.weight_grams)} · {formatRupiah(product.price_idr)} · stok {product.stock}
+					{#if product.stock < data.threshold}<span class="badge badge-alert">Stok menipis</span>{/if}
 				</div>
 			</div>
 			<div class="row-side" aria-hidden="true">›</div>

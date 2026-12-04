@@ -20,20 +20,20 @@ UPDATE orders SET shipping_status = 'not_booked' WHERE code = 'DEMO7788';
 UPDATE orders SET shipping_status = 'not_booked', cancelled_reason = 'Demo: pembeli membatalkan lewat WhatsApp.', refund_noted_at = '2026-11-15T18:00:00.000Z', refund_note = 'Demo: dana dikembalikan via transfer bank, 16 Nov.' WHERE code = 'DEMO5599';
 
 -- Jejak stok: penguncian saat pesanan demo dibuat dan pengembalian untuk
--- pesanan kedaluwarsa/dibatalkan — konsisten dengan stok varian saat ini.
-INSERT INTO stock_movements (id, variant_id, delta, reason, order_id, actor, created_at) VALUES
-  ('demo-sm-01', 2, -1, 'lock_order', 1, 'sistem', '2026-11-16T11:30:00.000Z'),
+-- pesanan kedaluwarsa/dibatalkan — konsisten dengan stok produk saat ini.
+INSERT INTO stock_movements (id, product_id, delta, reason, order_id, actor, created_at) VALUES
+  ('demo-sm-01', 1, -1, 'lock_order', 1, 'sistem', '2026-11-16T11:30:00.000Z'),
   ('demo-sm-02', 7, -1, 'lock_order', 1, 'sistem', '2026-11-16T11:30:00.000Z'),
-  ('demo-sm-03', 4, -2, 'lock_order', 2, 'sistem', '2026-11-16T08:50:00.000Z'),
-  ('demo-sm-04', 3, -1, 'lock_order', 3, 'sistem', '2026-11-15T13:00:00.000Z'),
-  ('demo-sm-05', 8, -2, 'lock_order', 4, 'sistem', '2026-11-15T10:00:00.000Z'),
-  ('demo-sm-06', 5, -1, 'lock_order', 5, 'sistem', '2026-11-13T09:00:00.000Z'),
+  ('demo-sm-03', 3, -2, 'lock_order', 2, 'sistem', '2026-11-16T08:50:00.000Z'),
+  ('demo-sm-04', 2, -1, 'lock_order', 3, 'sistem', '2026-11-15T13:00:00.000Z'),
+  ('demo-sm-05', 7, -2, 'lock_order', 4, 'sistem', '2026-11-15T10:00:00.000Z'),
+  ('demo-sm-06', 4, -1, 'lock_order', 5, 'sistem', '2026-11-13T09:00:00.000Z'),
   ('demo-sm-07', 1, -2, 'lock_order', 5, 'sistem', '2026-11-13T09:00:00.000Z'),
-  ('demo-sm-08', 9, -1, 'lock_order', 6, 'sistem', '2026-11-14T08:00:00.000Z'),
-  ('demo-sm-09', 9, 1, 'expire_return', 6, 'sistem', '2026-11-14T09:00:00.000Z'),
+  ('demo-sm-08', 8, -1, 'lock_order', 6, 'sistem', '2026-11-14T08:00:00.000Z'),
+  ('demo-sm-09', 8, 1, 'expire_return', 6, 'sistem', '2026-11-14T09:00:00.000Z'),
   ('demo-sm-10', 1, -1, 'lock_order', 7, 'sistem', '2026-11-15T15:00:00.000Z'),
   ('demo-sm-11', 1, 1, 'cancel_return', 7, 'sistem', '2026-11-15T16:00:00.000Z'),
-  ('demo-sm-12', 6, 1, 'adjustment', NULL, 'pemilik', '2026-11-16T07:00:00.000Z');
+  ('demo-sm-12', 5, 1, 'adjustment', NULL, 'pemilik', '2026-11-16T07:00:00.000Z');
 
 -- Contoh log audit (BA-12): hanya-tambah, meniru aksi pemilik dan sistem.
 INSERT INTO audit_log (id, actor, entity, entity_id, action, before_json, after_json, created_at) VALUES
@@ -42,4 +42,4 @@ INSERT INTO audit_log (id, actor, entity, entity_id, action, before_json, after_
   ('demo-log-03', 'pemilik', 'order', 'DEMO5599', 'refund_noted', NULL, '{"refund_at":"2026-11-16","note":"dana dikembalikan via transfer bank"}', '2026-11-15T18:00:00.000Z'),
   ('demo-log-04', 'pemilik', 'order', 'DEMO6677', 'status_changed', '{"status":"paid"}', '{"status":"packed"}', '2026-11-16T05:30:00.000Z'),
   ('demo-log-05', 'pemilik', 'order', 'DEMO8822', 'shipping_updated', '{"shipping_status":"booked","shipping_actual_idr":22000}', '{"shipping_status":"billed","shipping_actual_idr":22000}', '2026-11-15T13:00:00.000Z'),
-  ('demo-log-06', 'pemilik', 'variant', '6', 'stock_adjusted', '{"stock":3}', '{"stock":4,"delta":1,"reason":"hasil stok opname"}', '2026-11-16T07:00:00.000Z');
+  ('demo-log-06', 'pemilik', 'product', '5', 'stock_adjusted', '{"stock":9}', '{"stock":10,"delta":1,"reason":"hasil stok opname"}', '2026-11-16T07:00:00.000Z');
