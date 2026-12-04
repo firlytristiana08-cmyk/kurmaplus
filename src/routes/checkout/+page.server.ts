@@ -153,19 +153,15 @@ export const actions: Actions = {
     }
 
     // Server adalah sumber kebenaran harga dan stok (FR-03, FR-09).
-    const variants = new Map(
-      (await listProducts()).flatMap((product) =>
-        product.variants.map((variant) => [variant.id, { ...variant, productName: product.name }]),
-      ),
-    );
+    const products = new Map((await listProducts()).map((product) => [product.id, product]));
     for (const item of parsed.output.items) {
-      const variant = variants.get(item.variantId);
-      if (!variant) {
+      const product = products.get(item.productId);
+      if (!product) {
         return fail(400, { message: "Ada barang yang sudah tidak dijual. Periksa keranjang." });
       }
-      if (variant.stock < item.qty) {
+      if (product.stock < item.qty) {
         return fail(400, {
-          message: `Stok ${variant.productName} ${variant.label} tinggal ${variant.stock}. Kurangi jumlahnya.`,
+          message: `Stok ${product.name} tinggal ${product.stock}. Kurangi jumlahnya.`,
         });
       }
     }
@@ -197,11 +193,11 @@ export const actions: Actions = {
     const dokuConfig = loadDokuConfig(process.env);
     if (dokuConfig) {
       const lineItems = parsed.output.items.map((item) => {
-        const variant = variants.get(item.variantId);
+        const product = products.get(item.productId);
         return {
-          name: `${variant?.productName ?? "Barang"} ${variant?.label ?? ""}`.trim(),
+          name: product?.name ?? "Barang",
           quantity: item.qty,
-          price: variant?.priceIdr ?? 0,
+          price: product?.priceIdr ?? 0,
         };
       });
       let paymentUrl: string;

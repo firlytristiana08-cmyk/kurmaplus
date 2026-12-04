@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { parsePhotoInput, photoSrcset, pickPhotoTier } from "./photos";
+import {
+  parsePhotoInput,
+  photoSrcset,
+  pickPhotoTier,
+  squareCropRect,
+  squareTierDims,
+} from "./photos";
 
 describe("tingkat foto responsif", () => {
   it("memilih turunan sesuai lebar permintaan", () => {
@@ -33,5 +39,17 @@ describe("tingkat foto responsif", () => {
     expect(s).toContain("/api/foto/7?w=600 600w");
     expect(s).toContain("/api/foto/7?w=1200 1200w");
     expect(s).toContain("/api/foto/7?w=1600 1600w");
+  });
+
+  it("potong tengah 1:1 untuk foto lanskap, potret, maupun persegi", () => {
+    expect(squareCropRect(1600, 900)).toEqual({ sx: 350, sy: 0, side: 900 });
+    expect(squareCropRect(800, 1200)).toEqual({ sx: 0, sy: 200, side: 800 });
+    expect(squareCropRect(1000, 1000)).toEqual({ sx: 0, sy: 0, side: 1000 });
+  });
+
+  it("ukuran tingkat persegi tidak pernah melebihi sisi gambar asli", () => {
+    expect(squareTierDims(2000)).toEqual([600, 1200, 1600]);
+    expect(squareTierDims(900)).toEqual([600, 900, 900]);
+    expect(squareTierDims(400)).toEqual([400, 400, 400]);
   });
 });

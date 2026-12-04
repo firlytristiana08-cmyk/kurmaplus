@@ -24,7 +24,7 @@ function isoDate(d: Date): string {
 
 interface AuditInput {
   actor: string;
-  entity: "order" | "variant" | "product" | "settings" | "export";
+  entity: "order" | "product" | "settings" | "export";
   entityId: string;
   action: string;
   before: unknown;
@@ -110,15 +110,15 @@ async function stockReturn(
   actor: string,
   at: string,
 ): Promise<void> {
-  const items = await tx.all<{ variant_id: number; qty: number }>(
-    "SELECT variant_id, qty FROM order_items WHERE order_id = ?",
+  const items = await tx.all<{ product_id: number; qty: number }>(
+    "SELECT product_id, qty FROM order_items WHERE order_id = ?",
     [orderId],
   );
   for (const item of items) {
-    await tx.run("UPDATE variants SET stock = stock + ? WHERE id = ?", [item.qty, item.variant_id]);
+    await tx.run("UPDATE products SET stock = stock + ? WHERE id = ?", [item.qty, item.product_id]);
     await tx.run(
-      "INSERT INTO stock_movements (id, variant_id, delta, reason, order_id, actor, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      [crypto.randomUUID(), item.variant_id, item.qty, reason, orderId, actor, at],
+      "INSERT INTO stock_movements (id, product_id, delta, reason, order_id, actor, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      [crypto.randomUUID(), item.product_id, item.qty, reason, orderId, actor, at],
     );
   }
 }
@@ -443,7 +443,7 @@ export async function adminNoteRefund(
 // ---------- Stok (BA-08) ----------
 
 export async function adminAdjustStock(
-  variantId: number,
+  productId: number,
   delta: number,
   reason: string,
   actor: string,
@@ -457,21 +457,21 @@ export async function adminAdjustStock(
   const at = now.toISOString();
   return db.transaction(async (tx) => {
     const row = await tx.get<{ id: number; stock: number }>(
-      "SELECT id, stock FROM variants WHERE id = ?",
-      [variantId],
+      "SELECT id, stock FROM products WHERE id = ?",
+      [productId],
     );
-    if (!row) return fail("Varian tidak ditemukan.");
+    if (!row) return fail("Produk tidak ditemukan.");
     const next = row.stock + delta;
     if (next < 0) return fail("Stok tidak boleh negatif.");
-    await tx.run("UPDATE variants SET stock = ? WHERE id = ?", [next, variantId]);
+    await tx.run("UPDATE products SET stock = ? WHERE id = ?", [next, productId]);
     await tx.run(
-      "INSERT INTO stock_movements (id, variant_id, delta, reason, order_id, actor, created_at) VALUES (?, ?, ?, 'adjustment', NULL, ?, ?)",
-      [crypto.randomUUID(), variantId, delta, actor, at],
+      "INSERT INTO stock_movements (id, product_id, delta, reason, order_id, actor, created_at) VALUES (?, ?, ?, 'adjustment', NULL, ?, ?)",
+      [crypto.randomUUID(), productId, delta, actor, at],
     );
     await writeAudit(tx, {
       actor,
-      entity: "variant",
-      entityId: String(variantId),
+      entity: "product",
+      entityId: String(productId),
       action: "stock_adjusted",
       before: { stock: row.stock },
       after: { stock: next, delta, reason: trimmed },
@@ -481,178 +481,7 @@ export async function adminAdjustStock(
   });
 }
 
-// ---------- Produk & varian (AD-18, BA-09) ----------
-
-export interface VariantPatch {
-  label?: string;
-  weightGrams?: number;
-  priceIdr?: number;
-  isActive?: boolean;
-}
-
-export async function adminUpdateVariant(
-  variantId: number,
-  patch: VariantPatch,
-  actor: string,
-  now = new Date(),
-): Promise<AdminResult> {
-  if (patch.label !== undefined && patch.label.trim() === "") {
-    return fail("Nama ukuran wajib diisi.");
-  }
-  if (
-    patch.weightGrams !== undefined &&
-    (!Number.isInteger(patch.weightGrams) || patch.weightGrams <= 0)
-  ) {
-    return fail("Berat harus bilangan bulat lebih dari nol (gram).");
-  }
-  if (patch.priceIdr !== undefined && (!Number.isInteger(patch.priceIdr) || patch.priceIdr <= 0)) {
-    return fail("Harga harus rupiah bulat lebih dari nol.");
-  }
-  const db = await getDb();
-  const at = now.toISOString();
-  return db.transaction(async (tx) => {
-    const row = await tx.get<{
-      id: number;
-      label: string;
-      weight_grams: number;
-      price_idr: number;
-      is_active: number;
-    }>("SELECT id, label, weight_grams, price_idr, is_active FROM variants WHERE id = ?", [
-      variantId,
-    ]);
-    if (!row) return fail("Varian tidak ditemukan.");
-    const after = {
-      label: patch.label?.trim() ?? row.label,
-      weight_grams: patch.weightGrams ?? row.weight_grams,
-      price_idr: patch.priceIdr ?? row.price_idr,
-      is_active: patch.isActive === undefined ? row.is_active : patch.isActive ? 1 : 0,
-    };
-    await tx.run(
-      "UPDATE variants SET label = ?, weight_grams = ?, price_idr = ?, is_active = ? WHERE id = ?",
-      [after.label, after.weight_grams, after.price_idr, after.is_active, variantId],
-    );
-    await writeAudit(tx, {
-      actor,
-      entity: "variant",
-      entityId: String(variantId),
-      action: "variant_updated",
-      before: {
-        label: row.label,
-        weight_grams: row.weight_grams,
-        price_idr: row.price_idr,
-        is_active: row.is_active,
-      },
-      after,
-      at,
-    });
-    return { ok: true as const };
-  });
-}
-
-// ---------- Tambah & hapus varian (tugas 90) ----------
-
-export interface NewVariantInput {
-  label: string;
-  weightGrams: number;
-  priceIdr: number;
-  stock: number;
-}
-
-export async function adminCreateVariant(
-  productId: number,
-  input: NewVariantInput,
-  actor: string,
-  now = new Date(),
-): Promise<AdminResult> {
-  if (input.label.trim() === "") return fail("Nama ukuran wajib diisi.");
-  if (!Number.isInteger(input.weightGrams) || input.weightGrams <= 0) {
-    return fail("Berat harus bilangan bulat lebih dari nol (gram).");
-  }
-  if (!Number.isInteger(input.priceIdr) || input.priceIdr <= 0) {
-    return fail("Harga harus rupiah bulat lebih dari nol.");
-  }
-  if (!Number.isInteger(input.stock) || input.stock < 0) {
-    return fail("Stok awal tidak boleh negatif.");
-  }
-  const db = await getDb();
-  const at = now.toISOString();
-  return db.transaction(async (tx) => {
-    const product = await tx.get<{ id: number }>("SELECT id FROM products WHERE id = ?", [
-      productId,
-    ]);
-    if (!product) return fail("Produk tidak ditemukan.");
-    // id dibuat dari MAX(id)+1 agar aman di SQLite maupun Postgres.
-    const created = await tx.get<{ id: number }>(
-      "SELECT COALESCE(MAX(id), 0) + 1 AS id FROM variants",
-      [],
-    );
-    const variantId = created?.id ?? 1;
-    await tx.run(
-      "INSERT INTO variants (id, product_id, label, weight_grams, price_idr, stock, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)",
-      [variantId, productId, input.label.trim(), input.weightGrams, input.priceIdr, input.stock],
-    );
-    if (input.stock > 0) {
-      await tx.run(
-        "INSERT INTO stock_movements (id, variant_id, delta, reason, order_id, actor, created_at) VALUES (?, ?, ?, 'stock_initial', NULL, ?, ?)",
-        [crypto.randomUUID(), variantId, input.stock, actor, at],
-      );
-    }
-    await writeAudit(tx, {
-      actor,
-      entity: "variant",
-      entityId: String(variantId),
-      action: "variant_created",
-      before: null,
-      after: {
-        product_id: productId,
-        label: input.label.trim(),
-        weight_grams: input.weightGrams,
-        price_idr: input.priceIdr,
-        stock: input.stock,
-      },
-      at,
-    });
-    return { ok: true as const };
-  });
-}
-
-export async function adminDeleteVariant(
-  variantId: number,
-  actor: string,
-  now = new Date(),
-): Promise<AdminResult> {
-  const db = await getDb();
-  const at = now.toISOString();
-  return db.transaction(async (tx) => {
-    const row = await tx.get<{ id: number; product_id: number; label: string; stock: number }>(
-      "SELECT id, product_id, label, stock FROM variants WHERE id = ?",
-      [variantId],
-    );
-    if (!row) return fail("Varian tidak ditemukan.");
-    const used = await tx.get<{ orders: number; moves: number }>(
-      `SELECT
-        (SELECT COUNT(*) FROM order_items WHERE variant_id = ?) AS orders,
-        (SELECT COUNT(*) FROM stock_movements WHERE variant_id = ?) AS moves`,
-      [variantId, variantId],
-    );
-    if ((used?.orders ?? 0) > 0 || (used?.moves ?? 0) > 0) {
-      return fail(
-        "Varian sudah punya riwayat pesanan atau stok — arsip harus tetap utuh, gunakan Nonaktifkan.",
-      );
-    }
-    await tx.run("DELETE FROM variants WHERE id = ?", [variantId]);
-    await writeAudit(tx, {
-      actor,
-      entity: "variant",
-      entityId: String(variantId),
-      action: "variant_deleted",
-      before: { product_id: row.product_id, label: row.label, stock: row.stock },
-      after: null,
-      at,
-    });
-    return { ok: true as const };
-  });
-}
+// ---------- Produk (AD-18, BA-09) ----------
 
 // Foto bisa berupa URL data (hasil unggah, base64) atau nama berkas lama
 // di folder /images/. Batas 1,5 juta karakter ≈ 1 MB biner per foto.
@@ -683,16 +512,16 @@ function slugify(name: string): string {
 export interface NewProductInput {
   name: string;
   description: string;
+  weightGrams: number;
+  priceIdr: number;
+  stock: number;
   photos: PhotoTiers[];
-  variants: NewVariantInput[];
 }
 
 // Maksimal foto per produk — wajar untuk galeri katalog kecil.
 export const MAX_PRODUCT_PHOTOS = 20;
 
-export type CreateProductResult =
-  | { ok: true; productId: number; variantIds: number[] }
-  | { ok: false; error: string };
+export type CreateProductResult = { ok: true; productId: number } | { ok: false; error: string };
 
 export async function adminCreateProduct(
   input: NewProductInput,
@@ -701,8 +530,14 @@ export async function adminCreateProduct(
 ): Promise<CreateProductResult> {
   if (input.name.trim() === "") return { ok: false, error: "Nama produk wajib diisi." };
   if (input.description.trim() === "") return { ok: false, error: "Deskripsi wajib diisi." };
-  if (input.variants.length === 0) {
-    return { ok: false, error: "Produk baru minimal punya satu varian." };
+  if (!Number.isInteger(input.weightGrams) || input.weightGrams <= 0) {
+    return { ok: false, error: "Berat harus bilangan bulat lebih dari nol (gram)." };
+  }
+  if (!Number.isInteger(input.priceIdr) || input.priceIdr <= 0) {
+    return { ok: false, error: "Harga harus rupiah bulat lebih dari nol." };
+  }
+  if (!Number.isInteger(input.stock) || input.stock < 0) {
+    return { ok: false, error: "Stok awal tidak boleh negatif." };
   }
   if (input.photos.length > MAX_PRODUCT_PHOTOS) {
     return { ok: false, error: `Maksimal ${MAX_PRODUCT_PHOTOS} foto per produk.` };
@@ -711,18 +546,6 @@ export async function adminCreateProduct(
     for (const value of [photo.lg, photo.md, photo.sm]) {
       const photoIssue = photoValueError(value);
       if (photoIssue) return { ok: false, error: photoIssue };
-    }
-  }
-  for (const variant of input.variants) {
-    if (variant.label.trim() === "") return { ok: false, error: "Nama ukuran wajib diisi." };
-    if (!Number.isInteger(variant.weightGrams) || variant.weightGrams <= 0) {
-      return { ok: false, error: "Berat harus bilangan bulat lebih dari nol (gram)." };
-    }
-    if (!Number.isInteger(variant.priceIdr) || variant.priceIdr <= 0) {
-      return { ok: false, error: "Harga harus rupiah bulat lebih dari nol." };
-    }
-    if (!Number.isInteger(variant.stock) || variant.stock < 0) {
-      return { ok: false, error: "Stok awal tidak boleh negatif." };
     }
   }
   const db = await getDb();
@@ -746,35 +569,24 @@ export async function adminCreateProduct(
       [],
     );
     await tx.run(
-      "INSERT INTO products (id, slug, name, description, sort_order, is_active, is_best_seller) VALUES (?, ?, ?, ?, ?, 1, 0)",
-      [productId, slug, input.name.trim(), input.description.trim(), sortRow?.next ?? 1],
+      "INSERT INTO products (id, slug, name, description, weight_grams, price_idr, stock, sort_order, is_active, is_best_seller) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0)",
+      [
+        productId,
+        slug,
+        input.name.trim(),
+        input.description.trim(),
+        input.weightGrams,
+        input.priceIdr,
+        input.stock,
+        sortRow?.next ?? 1,
+      ],
     );
     await insertProductPhotos(tx, productId, input.photos);
-    const variantIds: number[] = [];
-    for (const variant of input.variants) {
-      const next = await tx.get<{ id: number }>(
-        "SELECT COALESCE(MAX(id), 0) + 1 AS id FROM variants",
-        [],
-      );
-      const variantId = next?.id ?? 1;
-      variantIds.push(variantId);
+    if (input.stock > 0) {
       await tx.run(
-        "INSERT INTO variants (id, product_id, label, weight_grams, price_idr, stock, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)",
-        [
-          variantId,
-          productId,
-          variant.label.trim(),
-          variant.weightGrams,
-          variant.priceIdr,
-          variant.stock,
-        ],
+        "INSERT INTO stock_movements (id, product_id, delta, reason, order_id, actor, created_at) VALUES (?, ?, ?, 'stock_initial', NULL, ?, ?)",
+        [crypto.randomUUID(), productId, input.stock, actor, at],
       );
-      if (variant.stock > 0) {
-        await tx.run(
-          "INSERT INTO stock_movements (id, variant_id, delta, reason, order_id, actor, created_at) VALUES (?, ?, ?, 'stock_initial', NULL, ?, ?)",
-          [crypto.randomUUID(), variantId, variant.stock, actor, at],
-        );
-      }
     }
     await writeAudit(tx, {
       actor,
@@ -786,12 +598,14 @@ export async function adminCreateProduct(
         slug,
         name: input.name.trim(),
         description: input.description.trim(),
+        weight_grams: input.weightGrams,
+        price_idr: input.priceIdr,
+        stock: input.stock,
         photos: input.photos.length,
-        variants: input.variants,
       },
       at,
     });
-    return { ok: true as const, productId, variantIds };
+    return { ok: true as const, productId };
   });
 }
 
@@ -808,6 +622,9 @@ export async function adminDeleteProduct(
       slug: string;
       name: string;
       description: string;
+      weight_grams: number;
+      price_idr: number;
+      stock: number;
       photo: string | null;
       photo_2: string | null;
       photo_3: string | null;
@@ -815,37 +632,21 @@ export async function adminDeleteProduct(
       is_active: number;
       is_best_seller: number;
     }>(
-      "SELECT id, slug, name, description, photo, photo_2, photo_3, sort_order, is_active, is_best_seller FROM products WHERE id = ?",
+      "SELECT id, slug, name, description, weight_grams, price_idr, stock, photo, photo_2, photo_3, sort_order, is_active, is_best_seller FROM products WHERE id = ?",
       [productId],
     );
     if (!row) return fail("Produk tidak ditemukan.");
-    const variants = await tx.all<{
-      id: number;
-      label: string;
-      weight_grams: number;
-      price_idr: number;
-      stock: number;
-      is_active: number;
-    }>(
-      "SELECT id, label, weight_grams, price_idr, stock, is_active FROM variants WHERE product_id = ?",
-      [productId],
-    );
-    // Hapus permanen: produk + varian + riwayat stoknya. Item pesanan lama
-    // tetap utuh (nama & harga tersimpan saat transaksi) — kolom variant_id
-    // pada order_items tidak lagi dirujuk setelah varian dihapus.
+    // Hapus permanen: produk + foto + riwayat stoknya. Item pesanan lama
+    // tetap utuh (nama & harga tersimpan saat transaksi).
     await tx.run("DELETE FROM product_photos WHERE product_id = ?", [productId]);
-    await tx.run(
-      "DELETE FROM stock_movements WHERE variant_id IN (SELECT id FROM variants WHERE product_id = ?)",
-      [productId],
-    );
-    await tx.run("DELETE FROM variants WHERE product_id = ?", [productId]);
+    await tx.run("DELETE FROM stock_movements WHERE product_id = ?", [productId]);
     await tx.run("DELETE FROM products WHERE id = ?", [productId]);
     await writeAudit(tx, {
       actor,
       entity: "product",
       entityId: String(productId),
       action: "product_deleted",
-      before: { ...row, variants },
+      before: row,
       after: null,
       at,
     });
@@ -855,18 +656,10 @@ export async function adminDeleteProduct(
 
 // Simpan daftar foto baru sebagai baris product_photos (urut sesuai pilihan)
 // beserta turunan 600px/1200px untuk srcset responsif.
-async function insertProductPhotos(
-  tx: Db,
-  productId: number,
-  photos: PhotoTiers[],
-  variantId: number | null = null,
-): Promise<void> {
-  // sort_order tetap dihitung dari 0 untuk tiap kelompok (produk atau varian),
-  // supaya galeri varian punya urutan sendiri yang tidak tercampur dengan
-  // galeri produk.
+async function insertProductPhotos(tx: Db, productId: number, photos: PhotoTiers[]): Promise<void> {
   const dasar = await tx.get<{ n: number | null }>(
-    "SELECT MAX(sort_order) AS n FROM product_photos WHERE product_id = ? AND variant_id IS ?",
-    [productId, variantId],
+    "SELECT MAX(sort_order) AS n FROM product_photos WHERE product_id = ?",
+    [productId],
   );
   // Hati-hati: MAX() mengembalikan NULL untuk kelompok kosong, dan 0 adalah
   // urutan yang SAH. `Number(n) || -1` akan mengubah 0 menjadi -1 dan membuat
@@ -876,14 +669,10 @@ async function insertProductPhotos(
   for (const photo of photos) {
     const lg = photo.lg.trim();
     if (lg === "") continue;
-    // Id dari urutan yang hanya bergerak maju — BUKAN MAX(id)+1, karena id
-    // yang barusan dihapus bisa dipakai ulang dan URL fotonya jadi sama
-    // dengan yang lama (foto pengganti lalu tertahan cache). Lihat
-    // foto-sequence.ts.
     const photoId = await idFotoBerikutnya(tx);
     await tx.run(
-      "INSERT INTO product_photos (id, product_id, variant_id, sort_order, data, data_sm, data_md) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      [photoId, productId, variantId, sort, lg, photo.sm.trim(), photo.md.trim()],
+      "INSERT INTO product_photos (id, product_id, sort_order, data, data_sm, data_md) VALUES (?, ?, ?, ?, ?, ?)",
+      [photoId, productId, sort, lg, photo.sm.trim(), photo.md.trim()],
     );
     sort += 1;
   }
@@ -894,12 +683,6 @@ export async function adminAddProductPhotos(
   photos: PhotoTiers[],
   actor: string,
   now = new Date(),
-  /**
-   * Bila diisi, foto ini milik VARIAN tersebut (tampil di card katalog varian
-   * itu). Bila null, foto milik produk — hanya untuk galeri halaman produk,
-   * tidak dipakai card katalog.
-   */
-  variantId: number | null = null,
 ): Promise<AdminResult> {
   const items = photos.filter((p) => p.lg.trim() !== "");
   if (items.length === 0) return fail("Pilih minimal satu foto.");
@@ -919,16 +702,6 @@ export async function adminAddProductPhotos(
       productId,
     ]);
     if (!product) return fail("Produk tidak ditemukan.");
-    if (variantId !== null) {
-      // Varian harus benar-benar milik produk ini. Tanpa pemeriksaan, admin
-      // (atau permintaan yang disusun manual) bisa menempelkan foto ke varian
-      // produk lain, dan foto itu muncul di card yang salah.
-      const milik = await tx.get<{ id: number }>(
-        "SELECT id FROM variants WHERE id = ? AND product_id = ?",
-        [variantId, productId],
-      );
-      if (!milik) return fail("Varian tidak ditemukan pada produk ini.");
-    }
     const existing = await tx.get<{ n: number }>(
       "SELECT COUNT(*) AS n FROM product_photos WHERE product_id = ?",
       [productId],
@@ -940,7 +713,7 @@ export async function adminAddProductPhotos(
       "SELECT COALESCE(MAX(sort_order), -1) + 1 AS next FROM product_photos WHERE product_id = ?",
       [productId],
     );
-    await insertProductPhotos(tx, productId, items, variantId);
+    await insertProductPhotos(tx, productId, items);
     await writeAudit(tx, {
       actor,
       entity: "product",
@@ -989,6 +762,8 @@ export interface ProductPatch {
   isActive?: boolean;
   name?: string;
   description?: string;
+  weightGrams?: number;
+  priceIdr?: number;
   sortOrder?: number;
   isBestSeller?: boolean;
 }
@@ -1004,6 +779,15 @@ export async function adminUpdateProduct(
     return fail("Deskripsi wajib diisi.");
   }
   if (
+    patch.weightGrams !== undefined &&
+    (!Number.isInteger(patch.weightGrams) || patch.weightGrams <= 0)
+  ) {
+    return fail("Berat harus bilangan bulat lebih dari nol (gram).");
+  }
+  if (patch.priceIdr !== undefined && (!Number.isInteger(patch.priceIdr) || patch.priceIdr <= 0)) {
+    return fail("Harga harus rupiah bulat lebih dari nol.");
+  }
+  if (
     patch.sortOrder !== undefined &&
     (!Number.isInteger(patch.sortOrder) || patch.sortOrder < 0)
   ) {
@@ -1016,27 +800,33 @@ export async function adminUpdateProduct(
       id: number;
       name: string;
       description: string;
+      weight_grams: number;
+      price_idr: number;
       sort_order: number;
       is_active: number;
       is_best_seller: number;
     }>(
-      "SELECT id, name, description, sort_order, is_active, is_best_seller FROM products WHERE id = ?",
+      "SELECT id, name, description, weight_grams, price_idr, sort_order, is_active, is_best_seller FROM products WHERE id = ?",
       [productId],
     );
     if (!row) return fail("Produk tidak ditemukan.");
     const after = {
       name: patch.name?.trim() ?? row.name,
       description: patch.description?.trim() ?? row.description,
+      weight_grams: patch.weightGrams ?? row.weight_grams,
+      price_idr: patch.priceIdr ?? row.price_idr,
       sort_order: patch.sortOrder ?? row.sort_order,
       is_active: patch.isActive === undefined ? row.is_active : patch.isActive ? 1 : 0,
       is_best_seller:
         patch.isBestSeller === undefined ? row.is_best_seller : patch.isBestSeller ? 1 : 0,
     };
     await tx.run(
-      "UPDATE products SET name = ?, description = ?, sort_order = ?, is_active = ?, is_best_seller = ? WHERE id = ?",
+      "UPDATE products SET name = ?, description = ?, weight_grams = ?, price_idr = ?, sort_order = ?, is_active = ?, is_best_seller = ? WHERE id = ?",
       [
         after.name,
         after.description,
+        after.weight_grams,
+        after.price_idr,
         after.sort_order,
         after.is_active,
         after.is_best_seller,
@@ -1051,6 +841,8 @@ export async function adminUpdateProduct(
       before: {
         name: row.name,
         description: row.description,
+        weight_grams: row.weight_grams,
+        price_idr: row.price_idr,
         sort_order: row.sort_order,
         is_active: row.is_active,
         is_best_seller: row.is_best_seller,
@@ -1406,9 +1198,8 @@ export interface TodaySummary {
     perCourier: Record<string, number>;
   }[];
   lowStock: {
-    variantId: number;
+    productId: number;
     productName: string;
-    label: string;
     stock: number;
     locked: number;
   }[];
@@ -1504,25 +1295,23 @@ export async function adminToday(now = new Date()): Promise<TodaySummary> {
 
   const lowStock = (
     await db.all<{
-      variant_id: number;
+      product_id: number;
       product_name: string;
-      label: string;
       stock: number;
       locked: number;
     }>(
-      `SELECT v.id AS variant_id, p.name AS product_name, v.label, v.stock,
+      `SELECT p.id AS product_id, p.name AS product_name, p.stock,
 \t\t\t\t(SELECT COALESCE(SUM(oi.qty), 0) FROM order_items oi JOIN orders o ON o.id = oi.order_id
-\t\t\t\t WHERE oi.variant_id = v.id AND o.status = 'pending_payment') AS locked
-\t\t\t FROM variants v JOIN products p ON p.id = v.product_id
-\t\t\t WHERE v.is_active = 1 AND p.is_active = 1
-\t\t\t ORDER BY v.stock ASC`,
+\t\t\t\t WHERE oi.product_id = p.id AND o.status = 'pending_payment') AS locked
+\t\t\t FROM products p
+\t\t\t WHERE p.is_active = 1
+\t\t\t ORDER BY p.stock ASC`,
     )
   )
     .filter((row) => row.stock < threshold)
     .map((row) => ({
-      variantId: row.variant_id,
+      productId: row.product_id,
       productName: row.product_name,
-      label: row.label,
       stock: row.stock,
       locked: row.locked,
     }));
@@ -1576,7 +1365,7 @@ export interface ReportData {
   statusCounts: { status: OrderStatus; n: number }[];
   orderCount: number;
   omzetIdr: number;
-  perVariant: { name: string; qty: number; revenueIdr: number }[];
+  perProduct: { name: string; qty: number; revenueIdr: number }[];
 }
 
 export async function adminReport(from: string, to: string): Promise<ReportData> {
@@ -1594,7 +1383,7 @@ export async function adminReport(from: string, to: string): Promise<ReportData>
     "SELECT COALESCE(SUM(total_idr), 0) AS n FROM orders WHERE status IN ('paid', 'packed', 'shipped', 'done') AND created_at >= ? AND created_at < ?",
     [`${from}T00:00:00.000Z`, `${to}T23:59:59.999Z`],
   );
-  const perVariant = await db.all<{ name: string; qty: number; revenue: number }>(
+  const perProduct = await db.all<{ name: string; qty: number; revenue: number }>(
     `SELECT oi.name_snapshot AS name, SUM(oi.qty) AS qty, SUM(oi.qty * oi.price_snapshot) AS revenue
 \t\t FROM order_items oi JOIN orders o ON o.id = oi.order_id
 \t\t WHERE o.created_at >= ? AND o.created_at < ?
@@ -1607,7 +1396,7 @@ export async function adminReport(from: string, to: string): Promise<ReportData>
     statusCounts,
     orderCount: totals?.n ?? 0,
     omzetIdr: omzet?.n ?? 0,
-    perVariant: perVariant.map((row) => ({
+    perProduct: perProduct.map((row) => ({
       name: row.name,
       qty: row.qty,
       revenueIdr: row.revenue,

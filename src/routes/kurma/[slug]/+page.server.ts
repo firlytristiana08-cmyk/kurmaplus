@@ -1,5 +1,5 @@
 import { error } from "@sveltejs/kit";
-import { getProductBySlug, type ProductView } from "#lib/server/db";
+import { expireStaleOrders, getProductBySlug, type ProductView } from "#lib/server/db";
 
 export interface ProductData {
   product: ProductView;
@@ -7,6 +7,7 @@ export interface ProductData {
 }
 
 export const load = async ({ params }): Promise<ProductData> => {
+  await expireStaleOrders(new Date());
   const product = await getProductBySlug(params.slug);
   if (!product) {
     error(404, "Produk tidak ditemukan.");

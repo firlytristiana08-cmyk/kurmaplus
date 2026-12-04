@@ -2,7 +2,7 @@
 // dengan try/catch. Server selalu memvalidasi ulang harga dan stok.
 
 export interface CartItem {
-  variantId: number;
+  productId: number;
   qty: number;
 }
 
@@ -16,7 +16,7 @@ function sanitizeItems(parsed: unknown): CartItem[] | null {
     (item): item is CartItem =>
       typeof item === "object" &&
       item !== null &&
-      typeof (item as CartItem).variantId === "number" &&
+      typeof (item as CartItem).productId === "number" &&
       typeof (item as CartItem).qty === "number",
   );
   return items.length > 0 ? items : null;
@@ -55,32 +55,32 @@ class CartState {
     writeStorage(items);
   }
 
-  add(variantId: number, qty: number): void {
-    const existing = this.items.find((item) => item.variantId === variantId);
+  add(productId: number, qty: number): void {
+    const existing = this.items.find((item) => item.productId === productId);
     if (existing) {
       // Item yang sudah ada: jumlah bertambah, posisi tetap.
       existing.qty = Math.min(99, existing.qty + qty);
     } else {
       // Item baru tampil paling atas (keranjang modern: terbaru di atas).
-      this.items.unshift({ variantId, qty });
+      this.items.unshift({ productId, qty });
     }
     this.setItems([...this.items]);
   }
 
-  setQty(variantId: number, qty: number): void {
+  setQty(productId: number, qty: number): void {
     if (qty < 1) {
-      this.remove(variantId);
+      this.remove(productId);
       return;
     }
-    const existing = this.items.find((item) => item.variantId === variantId);
+    const existing = this.items.find((item) => item.productId === productId);
     if (existing) {
       existing.qty = Math.min(99, qty);
       this.setItems([...this.items]);
     }
   }
 
-  remove(variantId: number): void {
-    this.setItems(this.items.filter((item) => item.variantId !== variantId));
+  remove(productId: number): void {
+    this.setItems(this.items.filter((item) => item.productId !== productId));
   }
 
   redeemPurchased(purchased: CartItem[]): void {
@@ -88,9 +88,9 @@ class CartState {
     const remaining = this.items
       .map((item) => {
         const bought = purchased
-          .filter((entry) => entry.variantId === item.variantId)
+          .filter((entry) => entry.productId === item.productId)
           .reduce((sum, entry) => sum + entry.qty, 0);
-        return { variantId: item.variantId, qty: item.qty - bought };
+        return { productId: item.productId, qty: item.qty - bought };
       })
       .filter((item) => item.qty > 0);
     this.setItems(remaining);
@@ -156,9 +156,9 @@ export function commitPurchased(purchased: CartItem[]): void {
   const remaining = readStorage()
     .map((item) => {
       const bought = purchased
-        .filter((entry) => entry.variantId === item.variantId)
+        .filter((entry) => entry.productId === item.productId)
         .reduce((sum, entry) => sum + entry.qty, 0);
-      return { variantId: item.variantId, qty: item.qty - bought };
+      return { productId: item.productId, qty: item.qty - bought };
     })
     .filter((item) => item.qty > 0);
   writeStorage(remaining);

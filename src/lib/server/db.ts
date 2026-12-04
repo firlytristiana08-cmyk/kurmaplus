@@ -10,7 +10,6 @@
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { Pool, type PoolClient, types } from "pg";
-import { pilihFotoVarian } from "../foto-varian";
 import { denganVersi } from "../foto-versi";
 import { ensureRuntimeEnv, hyperdriveConnectionString } from "./cf-env";
 import { MIGRASI } from "./migrasi";
@@ -557,24 +556,16 @@ export async function getSettings(): Promise<Record<string, string>> {
   return settings;
 }
 
-export interface VariantView {
-  id: number;
-  label: string;
-  weightGrams: number;
-  priceIdr: number;
-  stock: number;
-}
-
 export interface ProductView {
   id: number;
   slug: string;
   name: string;
   description: string;
+  weightGrams: number;
+  priceIdr: number;
+  stock: number;
   photos: { id: number; src: string; versi: number }[];
   isBestSeller: boolean;
-  variants: VariantView[];
-  minPriceIdr: number;
-  allOutOfStock: boolean;
 }
 
 // Sumber foto lewat endpoint /api/foto/{id} — URL data tidak disematkan di
@@ -582,34 +573,14 @@ export interface ProductView {
 export const photoApiSrc = (photoId: number, versi?: number): string =>
   denganVersi(`/api/foto/${photoId}`, versi);
 
-interface VariantRow {
-  id: number;
-  product_id: number;
-  label: string;
-  weight_grams: number;
-  price_idr: number;
-  stock: number;
-}
-
-async function variantsOf(db: Db, productId: number): Promise<VariantView[]> {
-  const rows = await db.all<VariantRow>(
-    "SELECT id, product_id, label, weight_grams, price_idr, stock FROM variants WHERE product_id = ? AND is_active = 1 ORDER BY weight_grams",
-    [productId],
-  );
-  return rows.map((row) => ({
-    id: row.id,
-    label: row.label,
-    weightGrams: row.weight_grams,
-    priceIdr: row.price_idr,
-    stock: row.stock,
-  }));
-}
-
 interface ProductRow {
   id: number;
   slug: string;
   name: string;
   description: string;
+  weight_grams: number;
+  price_idr: number;
+  stock: number;
   is_best_seller: number;
 }
 
@@ -657,38 +628,31 @@ async function photosOf(
 
 function buildProductView(
   row: ProductRow,
-  variants: VariantView[],
   photos: { id: number; src: string; versi: number }[],
 ): ProductView {
-  const prices = variants.map((variant) => variant.priceIdr);
   return {
     id: row.id,
     slug: row.slug,
     name: row.name,
     description: row.description,
+    weightGrams: row.weight_grams,
+    priceIdr: row.price_idr,
+    stock: row.stock,
     photos,
     isBestSeller: row.is_best_seller === 1,
-    variants,
-    minPriceIdr: prices.length > 0 ? Math.min(...prices) : 0,
-    allOutOfStock: variants.every((variant) => variant.stock <= 0),
   };
 }
 
 async function toProductView(db: Db, row: ProductRow): Promise<ProductView> {
-  return buildProductView(row, await variantsOf(db, row.id), await photosOf(db, row.id));
+  return buildProductView(row, await photosOf(db, row.id));
 }
 
 export async function listProducts(): Promise<ProductView[]> {
   const db = await getDb();
   const rows = await db.all<ProductRow>(
-    "SELECT id, slug, name, description, is_best_seller FROM products WHERE is_active = 1 ORDER BY sort_order",
+    "SELECT id, slug, name, description, weight_grams, price_idr, stock, is_best_seller FROM products WHERE is_active = 1 ORDER BY sort_order, id",
   );
   if (rows.length === 0) return [];
-  // Varian & foto semua produk diambil sekali (bukan per produk) — katalog
-  // tetap cepat walau jumlah produk bertambah.
-  const variantRows = await db.all<VariantRow>(
-    "SELECT id, product_id, label, weight_grams, price_idr, stock FROM variants WHERE is_active = 1 ORDER BY weight_grams",
-  );
   const photoRows = await denganKolomVersi((sebutVersi) =>
     db.all<{ id: number; product_id: number; version: number | null }>(
       sebutVersi
@@ -699,15 +663,6 @@ export async function listProducts(): Promise<ProductView[]> {
   return rows.map((row) =>
     buildProductView(
       row,
-      variantRows
-        .filter((variant) => variant.product_id === row.id)
-        .map((variant) => ({
-          id: variant.id,
-          label: variant.label,
-          weightGrams: variant.weight_grams,
-          priceIdr: variant.price_idr,
-          stock: variant.stock,
-        })),
       photoRows
         .filter((photo) => photo.product_id === row.id)
         .map((photo) => ({
@@ -724,54 +679,34 @@ export async function listProducts(): Promise<ProductView[]> {
 export async function productSoldCounts(): Promise<Map<number, number>> {
   const db = await getDb();
   const rows = await db.all<{ product_id: number; sold: number | string }>(
-    `SELECT v.product_id AS product_id, SUM(oi.qty) AS sold FROM order_items oi JOIN variants v ON v.id = oi.variant_id JOIN orders o ON o.id = oi.order_id WHERE o.status IN ('paid', 'packed', 'shipped', 'done') GROUP BY v.product_id`,
+    `SELECT oi.product_id AS product_id, SUM(oi.qty) AS sold FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE o.status IN ('paid', 'packed', 'shipped', 'done') GROUP BY oi.product_id`,
     [],
   );
   return new Map(rows.map((row) => [row.product_id, Number(row.sold)]));
 }
 
-/** Satu card katalog: satu varian, foto sudah dipilih (foto varian atau null). */
+/** Satu card katalog: satu produk aktif, foto pertama galeri atau null. */
 export interface KartuKatalog {
   productId: number;
   productName: string;
   slug: string;
   isBestSeller: boolean;
-  variantId: number;
-  label: string;
   weightGrams: number;
   priceIdr: number;
   stock: number;
-  /** null = varian ini belum punya foto; card menampilkan placeholder. */
+  /** null = produk ini belum punya foto; card menampilkan placeholder. */
   foto: { id: number; versi: number } | null;
   sold: number;
 }
 
 /**
- * Data untuk card katalog: satu baris per varian AKTIF, lengkap dengan foto
- * yang sudah dipilihkan.
- *
- * Kenapa dipisah dari listProducts(): halaman produk butuh galeri foto produk,
- * sedangkan katalog butuh satu foto per varian. Menyatukannya membuat kedua
- * pemanggil menerima data yang setengah tidak terpakai.
- *
- * Hanya varian aktif yang dikembalikan. Varian nonaktif sengaja disembunyikan
- * dari katalog (pemilik toko menonaktifkannya berarti tidak dijual), tetapi
- * varian berstok 0 TETAP tampil supaya pembeli tahu produknya ada.
+ * Data untuk card katalog: satu baris per produk AKTIF, lengkap dengan foto
+ * utamanya. Produk berstok 0 TETAP tampil supaya pembeli tahu produknya ada.
  */
 export async function kartuKatalog(): Promise<KartuKatalog[]> {
   const db = await getDb();
-  const rows = await db.all<{
-    product_id: number;
-    product_name: string;
-    slug: string;
-    is_best_seller: number;
-    variant_id: number;
-    label: string;
-    weight_grams: number;
-    price_idr: number;
-    stock: number;
-  }>(
-    "SELECT p.id AS product_id, p.name AS product_name, p.slug, p.is_best_seller, v.id AS variant_id, v.label, v.weight_grams, v.price_idr, v.stock FROM variants v JOIN products p ON p.id = v.product_id WHERE p.is_active = 1 AND v.is_active = 1 ORDER BY p.sort_order, p.id, v.weight_grams",
+  const rows = await db.all<ProductRow>(
+    "SELECT id, slug, name, description, weight_grams, price_idr, stock, is_best_seller FROM products WHERE is_active = 1 ORDER BY sort_order, id",
   );
   if (rows.length === 0) return [];
 
@@ -779,40 +714,29 @@ export async function kartuKatalog(): Promise<KartuKatalog[]> {
     db.all<{
       id: number;
       product_id: number;
-      variant_id: number | null;
       sort_order: number;
       version: number | null;
     }>(
       sebutVersi
-        ? "SELECT id, product_id, variant_id, sort_order, version FROM product_photos ORDER BY product_id, sort_order, id"
-        : "SELECT id, product_id, variant_id, sort_order FROM product_photos ORDER BY product_id, sort_order, id",
+        ? "SELECT id, product_id, sort_order, version FROM product_photos ORDER BY product_id, sort_order, id"
+        : "SELECT id, product_id, sort_order FROM product_photos ORDER BY product_id, sort_order, id",
     ),
   );
 
   const sold = await productSoldCounts();
 
   return rows.map((row) => {
-    const fotoBaris = photoRows
-      .filter((photo) => photo.product_id === row.product_id)
-      .map((photo) => ({
-        id: photo.id,
-        variantId: photo.variant_id,
-        sortOrder: photo.sort_order,
-      }));
-    const dipilih = pilihFotoVarian(row.variant_id, fotoBaris);
-    const versiFoto = dipilih ? photoRows.find((p) => p.id === dipilih.id)?.version : null;
+    const dipilih = photoRows.find((photo) => photo.product_id === row.id) ?? null;
     return {
-      productId: row.product_id,
-      productName: row.product_name,
+      productId: row.id,
+      productName: row.name,
       slug: row.slug,
       isBestSeller: row.is_best_seller === 1,
-      variantId: row.variant_id,
-      label: row.label,
       weightGrams: row.weight_grams,
       priceIdr: row.price_idr,
       stock: row.stock,
-      foto: dipilih ? { id: dipilih.id, versi: versiFoto ?? 1 } : null,
-      sold: sold.get(row.product_id) ?? 0,
+      foto: dipilih ? { id: dipilih.id, versi: dipilih.version ?? 1 } : null,
+      sold: sold.get(row.id) ?? 0,
     };
   });
 }
@@ -820,7 +744,7 @@ export async function kartuKatalog(): Promise<KartuKatalog[]> {
 export async function getProductBySlug(slug: string): Promise<ProductView | null> {
   const db = await getDb();
   const row = await db.get<ProductRow>(
-    "SELECT id, slug, name, description, is_best_seller FROM products WHERE slug = ? AND is_active = 1",
+    "SELECT id, slug, name, description, weight_grams, price_idr, stock, is_best_seller FROM products WHERE slug = ? AND is_active = 1",
     [slug],
   );
   return row ? toProductView(db, row) : null;
@@ -838,14 +762,14 @@ export interface CreateOrderInput {
   courier: "COD" | "Grab" | "Gojek";
   deliveryDate: string;
   note: string | null;
-  items: { variantId: number; qty: number }[];
+  items: { productId: number; qty: number }[];
   now: Date;
   paymentTimeoutMinutes: number;
 }
 
 export type CreateOrderResult =
   | { ok: true; code: string; totalIdr: number }
-  | { ok: false; reason: "stock"; variantId: number; requested: number; available: number };
+  | { ok: false; reason: "stock"; productId: number; requested: number; available: number };
 
 class InsufficientStockError extends Error {
   result: CreateOrderResult;
@@ -883,45 +807,43 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
   try {
     return await db.transaction(async (tx) => {
       const lines: { priceIdr: number; qty: number }[] = [];
-      const snapshots: { variantId: number; name: string; priceIdr: number; qty: number }[] = [];
+      const snapshots: { productId: number; name: string; priceIdr: number; qty: number }[] = [];
       for (const item of input.items) {
-        const variant = await tx.get<{
+        const product = await tx.get<{
           id: number;
-          label: string;
+          name: string;
           stock: number;
           price_idr: number;
-          product_name: string;
-        }>(
-          "SELECT v.id, v.label, v.stock, v.price_idr, p.name AS product_name FROM variants v JOIN products p ON p.id = v.product_id WHERE v.id = ? AND v.is_active = 1",
-          [item.variantId],
-        );
-        if (!variant || variant.stock < item.qty) {
+        }>("SELECT id, name, stock, price_idr FROM products WHERE id = ? AND is_active = 1", [
+          item.productId,
+        ]);
+        if (!product || product.stock < item.qty) {
           throw new InsufficientStockError({
             ok: false,
             reason: "stock",
-            variantId: item.variantId,
+            productId: item.productId,
             requested: item.qty,
-            available: variant?.stock ?? 0,
+            available: product?.stock ?? 0,
           });
         }
         const locked = await tx.run(
-          "UPDATE variants SET stock = stock - ? WHERE id = ? AND stock >= ?",
-          [item.qty, item.variantId, item.qty],
+          "UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?",
+          [item.qty, item.productId, item.qty],
         );
         if (locked.changes < 1) {
           throw new InsufficientStockError({
             ok: false,
             reason: "stock",
-            variantId: item.variantId,
+            productId: item.productId,
             requested: item.qty,
             available: 0,
           });
         }
-        lines.push({ priceIdr: variant.price_idr, qty: item.qty });
+        lines.push({ priceIdr: product.price_idr, qty: item.qty });
         snapshots.push({
-          variantId: item.variantId,
-          name: `${variant.product_name} ${variant.label}`,
-          priceIdr: variant.price_idr,
+          productId: item.productId,
+          name: product.name,
+          priceIdr: product.price_idr,
           qty: item.qty,
         });
       }
@@ -963,15 +885,15 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
       }
       for (const snapshot of snapshots) {
         await tx.run(
-          "INSERT INTO order_items (order_id, variant_id, name_snapshot, price_snapshot, qty) VALUES (?, ?, ?, ?, ?)",
-          [order.id, snapshot.variantId, snapshot.name, snapshot.priceIdr, snapshot.qty],
+          "INSERT INTO order_items (order_id, product_id, name_snapshot, price_snapshot, qty) VALUES (?, ?, ?, ?, ?)",
+          [order.id, snapshot.productId, snapshot.name, snapshot.priceIdr, snapshot.qty],
         );
         // PRD Portal Admin: penguncian stok meninggalkan baris stock_movements.
         // Dicatat SETELAH order.id diketahui supaya jejak stok bisa ditelusuri
         // ke pesanannya (sebelumnya order_id selalu NULL).
         await tx.run(
-          "INSERT INTO stock_movements (id, variant_id, delta, reason, order_id, actor, created_at) VALUES (?, ?, ?, 'lock_order', ?, 'sistem', ?)",
-          [crypto.randomUUID(), snapshot.variantId, -snapshot.qty, order.id, createdAt],
+          "INSERT INTO stock_movements (id, product_id, delta, reason, order_id, actor, created_at) VALUES (?, ?, ?, 'lock_order', ?, 'sistem', ?)",
+          [crypto.randomUUID(), snapshot.productId, -snapshot.qty, order.id, createdAt],
         );
       }
       await tx.run(
@@ -1118,16 +1040,16 @@ interface ExpirableOrder {
 
 // Satu pesanan menunggu bayar ditutup: stok kembali + catatan audit sistem.
 async function expireOrderTx(tx: Db, order: ExpirableOrder, now: Date): Promise<void> {
-  const items = await tx.all<{ variant_id: number; qty: number }>(
-    "SELECT variant_id, qty FROM order_items WHERE order_id = ?",
+  const items = await tx.all<{ product_id: number; qty: number }>(
+    "SELECT product_id, qty FROM order_items WHERE order_id = ?",
     [order.id],
   );
   for (const item of items) {
-    await tx.run("UPDATE variants SET stock = stock + ? WHERE id = ?", [item.qty, item.variant_id]);
+    await tx.run("UPDATE products SET stock = stock + ? WHERE id = ?", [item.qty, item.product_id]);
     // PRD Portal Admin: pengembalian stok dicatat di stock_movements.
     await tx.run(
-      "INSERT INTO stock_movements (id, variant_id, delta, reason, order_id, actor, created_at) VALUES (?, ?, ?, 'expire_return', ?, 'sistem', ?)",
-      [crypto.randomUUID(), item.variant_id, item.qty, order.id, now.toISOString()],
+      "INSERT INTO stock_movements (id, product_id, delta, reason, order_id, actor, created_at) VALUES (?, ?, ?, 'expire_return', ?, 'sistem', ?)",
+      [crypto.randomUUID(), item.product_id, item.qty, order.id, now.toISOString()],
     );
   }
   await tx.run("UPDATE orders SET status = 'expired' WHERE id = ?", [order.id]);

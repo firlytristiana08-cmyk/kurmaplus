@@ -77,11 +77,11 @@
 	</div>
 
 	<div class="surface">
-		<h2 class="card-title">Penjualan per varian</h2>
-		{#if report.perVariant.length === 0}
+		<h2 class="card-title">Penjualan per produk</h2>
+		{#if report.perProduct.length === 0}
 			<p class="muted">Belum ada penjualan pada periode ini.</p>
 		{:else}
-			{#each report.perVariant as row (row.name)}
+			{#each report.perProduct as row (row.name)}
 				<div class="recap-line">
 					<span class="day">{row.name}</span>
 					<span class="sum tabular">{row.qty} terjual · {formatRupiah(row.revenueIdr)}</span>

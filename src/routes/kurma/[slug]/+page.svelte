@@ -12,7 +12,6 @@ import { goto } from '$app/navigation';
 
 	let { data }: { data: ProductData } = $props();
 
-	let selectedVariantId = $state(0);
 	let qty = $state(1);
 
 	// Galeri foto (slide) + tampilan foto penuh.
@@ -24,22 +23,14 @@ import { goto } from '$app/navigation';
 	let cartDialog = $state(false);
 
 	const product = $derived(data.product);
-	const selectedVariant = $derived(
-		product.variants.find((variant) => variant.id === selectedVariantId) ?? product.variants[0]
-	);
 
 	$effect(() => {
 		cart.hydrate();
 	});
 
-	function selectVariant(id: number): void {
-		selectedVariantId = id;
-		qty = 1;
-	}
-
 	function addToCart(): void {
-		if (!selectedVariant || selectedVariant.stock < 1) return;
-		cart.add(selectedVariant.id, qty);
+		if (product.stock < 1) return;
+		cart.add(product.id, qty);
 		cartDialog = true;
 	}
 
@@ -48,10 +39,10 @@ import { goto } from '$app/navigation';
 	let setujuTerbuka = $state(false);
 
 	function buyNow(): void {
-		if (!selectedVariant || selectedVariant.stock < 1) return;
+		if (product.stock < 1) return;
 		// Isi "beli langsung" disiapkan lebih dulu; checkout baru dibuka
 		// setelah pembeli menyetujui ketentuan ongkir.
-		setDirectBuy([{ variantId: selectedVariant.id, qty }]);
+		setDirectBuy([{ productId: product.id, qty }]);
 		setujuTerbuka = true;
 	}
 
@@ -181,83 +172,69 @@ import { goto } from '$app/navigation';
 
 		<hr class="divider" />
 
-		<h2 id="ukuran-heading">Pilih ukuran</h2>
-		<div class="size-grid" role="group" aria-labelledby="ukuran-heading">
-			{#each product.variants as variant (variant.id)}
-				<button
-					type="button"
-					class="size-btn"
-					class:selected={variant.id === selectedVariant?.id}
-					aria-pressed={variant.id === selectedVariant?.id}
-					disabled={variant.stock < 1}
-					onclick={() => selectVariant(variant.id)}
-				>
-					<span class="size-weight">{formatWeight(variant.weightGrams)}</span>
-					<span class="size-price tabular">{formatRupiah(variant.priceIdr)}</span>
-					{#if variant.stock < 1}
-						<span class="badge badge-off">Habis</span>
-					{:else if variant.stock <= 5}
-						<span class="badge badge-alert">Sisa {variant.stock}</span>
-					{/if}
-				</button>
-			{/each}
+		<div class="product-summary">
+			<div class="product-summary-main">
+				<span class="size-weight">{formatWeight(product.weightGrams)}</span>
+				<span class="size-price tabular">{formatRupiah(product.priceIdr)}</span>
+			</div>
+			{#if product.stock < 1}
+				<span class="badge badge-off">Habis</span>
+			{:else if product.stock <= 5}
+				<span class="badge badge-alert">Sisa {product.stock}</span>
+			{/if}
 		</div>
 
-		{#if selectedVariant}
-			<div class="qty-row">
-				<span class="qty-label" id="qty-label">Jumlah</span>
-				<div class="qty-stepper" role="group" aria-labelledby="qty-label">
-					<button
-						type="button"
-						class="qty-btn"
-						aria-label="Kurangi jumlah"
-						disabled={qty <= 1}
-						onclick={() => (qty = Math.max(1, qty - 1))}
-					>
-						<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-							<rect x="5" y="11" width="14" height="2.4" rx="1.2" />
-						</svg>
-					</button>
-					<span class="qty-value tabular" aria-live="polite">{qty}</span>
-					<button
-						type="button"
-						class="qty-btn"
-						aria-label="Tambah jumlah"
-						disabled={qty >= Math.min(99, selectedVariant.stock)}
-						onclick={() => (qty = Math.min(Math.min(99, selectedVariant.stock), qty + 1))}
-					>
-						<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-							<rect x="5" y="11" width="14" height="2.4" rx="1.2" />
-							<rect x="10.8" y="5" width="2.4" height="14" rx="1.2" />
-						</svg>
-					</button>
-				</div>
+		<div class="qty-row">
+			<span class="qty-label" id="qty-label">Jumlah</span>
+			<div class="qty-stepper" role="group" aria-labelledby="qty-label">
+				<button
+					type="button"
+					class="qty-btn"
+					aria-label="Kurangi jumlah"
+					disabled={qty <= 1}
+					onclick={() => (qty = Math.max(1, qty - 1))}
+				>
+					<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+						<rect x="5" y="11" width="14" height="2.4" rx="1.2" />
+					</svg>
+				</button>
+				<span class="qty-value tabular" aria-live="polite">{qty}</span>
+				<button
+					type="button"
+					class="qty-btn"
+					aria-label="Tambah jumlah"
+					disabled={qty >= Math.min(99, product.stock)}
+					onclick={() => (qty = Math.min(Math.min(99, product.stock), qty + 1))}
+				>
+					<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+						<rect x="5" y="11" width="14" height="2.4" rx="1.2" />
+						<rect x="10.8" y="5" width="2.4" height="14" rx="1.2" />
+					</svg>
+				</button>
 			</div>
-		{/if}
+		</div>
 	</article>
 </main>
 
-{#if selectedVariant}
-	<div class="sticky-bar" use:stickyBar>
-		<div class="sticky-inner two-buttons">
-			<button
-				type="button"
-				class="btn btn-secondary"
-				onclick={addToCart}
-				disabled={selectedVariant.stock < 1}
-			>
-				<svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-					<path d="M7.3 8.7v-.4a4.7 4.7 0 0 1 9.4 0v.4h-2.3v-.4a2.4 2.4 0 0 0-4.8 0v.4H7.3Z" />
-					<rect x="4.5" y="8" width="15" height="13.7" rx="2.7" />
-				</svg>
-				Keranjang
-			</button>
-			<button type="button" class="btn" onclick={buyNow} disabled={selectedVariant.stock < 1}>
-				Beli langsung
-			</button>
-		</div>
+<div class="sticky-bar" use:stickyBar>
+	<div class="sticky-inner two-buttons">
+		<button
+			type="button"
+			class="btn btn-secondary"
+			onclick={addToCart}
+			disabled={product.stock < 1}
+		>
+			<svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+				<path d="M7.3 8.7v-.4a4.7 4.7 0 0 1 9.4 0v.4h-2.3v-.4a2.4 2.4 0 0 0-4.8 0v.4H7.3Z" />
+				<rect x="4.5" y="8" width="15" height="13.7" rx="2.7" />
+			</svg>
+			Keranjang
+		</button>
+		<button type="button" class="btn" onclick={buyNow} disabled={product.stock < 1}>
+			Beli langsung
+		</button>
 	</div>
-{/if}
+</div>
 
 {#if lightbox !== null && data.photos.length > 0}
 	<div
@@ -302,7 +279,7 @@ import { goto } from '$app/navigation';
 	</div>
 {/if}
 
-{#if cartDialog && selectedVariant}
+{#if cartDialog}
 	<div
 		class="cart-dialog"
 		role="dialog"
@@ -316,7 +293,7 @@ import { goto } from '$app/navigation';
 		<div class="dialog-box" role="presentation" onclick={(event) => event.stopPropagation()}>
 			<h2 id="cart-dialog-title">Berhasil dimasukkan ke keranjang</h2>
 			<p class="dialog-item">
-				{product.name} · {formatWeight(selectedVariant.weightGrams)} × {qty}
+				{product.name} × {qty}
 			</p>
 			<div class="dialog-actions">
 				<button type="button" class="btn btn-secondary" onclick={() => (cartDialog = false)}>
@@ -359,37 +336,21 @@ import { goto } from '$app/navigation';
 		color: color-mix(in srgb, var(--ink) 82%, var(--paper));
 	}
 
-	.size-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-		gap: 0.625rem;
-		margin-bottom: 1.125rem;
-	}
-
-	.size-btn {
+	.product-summary {
 		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 0.125rem;
-		min-height: 72px;
-		padding: 0.75rem 0.875rem;
-		border: 1.5px solid transparent;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.875rem 1rem;
+		margin-bottom: 1.125rem;
 		border-radius: var(--radius-m);
 		background: var(--card);
-		font-family: inherit;
-		cursor: pointer;
 	}
 
-	/* Hanya tombol ukuran yang aktif yang memakai border. */
-	.size-btn.selected {
-		border-color: var(--rust);
-		background: #f9efe8;
-		background: color-mix(in srgb, var(--rust) 7%, var(--card));
-	}
-
-	.size-btn:disabled {
-		opacity: 0.55;
-		cursor: not-allowed;
+	.product-summary-main {
+		display: flex;
+		align-items: baseline;
+		gap: 0.625rem;
 	}
 
 	.size-weight {
@@ -400,7 +361,7 @@ import { goto } from '$app/navigation';
 	.size-price {
 		color: var(--rust);
 		font-weight: 700;
-		font-size: 0.875rem;
+		font-size: 1.0625rem;
 	}
 
 	.qty-row {

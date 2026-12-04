@@ -61,7 +61,7 @@ export const checkoutSchema = v.object({
   items: v.pipe(
     v.array(
       v.object({
-        variantId: v.pipe(v.number(), v.integer(), v.minValue(1)),
+        productId: v.pipe(v.number(), v.integer(), v.minValue(1)),
         qty: v.pipe(
           v.number(),
           v.integer(),
