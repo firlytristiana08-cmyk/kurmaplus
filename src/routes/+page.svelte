@@ -6,7 +6,7 @@
 	<title>KURMAPLUS — Manisnya Sunnah, Berkahnya Ramadhan</title>
 	<meta
 		name="description"
-		content="Toko kurma sukari, ajwa, dan tunisia. Pesan dari HP, dikirim Sabtu dan Minggu ke Jabodetabek lewat Grab atau Gojek."
+		content="Toko kurma sukari, ajwa, dan tunisia. Pesan dari HP, dikirim ke Jabodetabek lewat COD, Grab, atau Gojek."
 	/>
 	<meta name="theme-color" content="#241710" />
 	<link

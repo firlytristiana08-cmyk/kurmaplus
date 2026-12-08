@@ -8,7 +8,7 @@ Portal admin adalah alat kerja satu orang, yaitu pemilik KURMAPLUS, untuk mengel
 
 Tujuan versi 1:
 
-- Pemilik melihat dalam satu layar apa yang harus dikerjakan hari ini dan akhir pekan ini.
+- Pemilik melihat dalam satu layar apa yang harus dikerjakan hari ini dan jadwal pengiriman mendatang.
 - Pesanan yang sudah dibayar langsung terlihat dan tidak ada yang terlewat sampai hari kirim.
 - Daftar kemas dan daftar antar per tanggal kirim bisa dibuka di HP dan dicetak.
 - Karena ongkir dibayar pemesan di luar DOKU, pemilik bisa mencatat dan melacak penagihan ongkir tiap pesanan.
@@ -22,7 +22,7 @@ Pengguna tunggal: pemilik toko. Ia bekerja dari HP (di rumah, saat mengemas, saa
 Skenario utama dalam satu minggu:
 
 1. **Pesanan masuk.** Pemilik menerima pemberitahuan bahwa ada pesanan dibayar, membukanya, dan memeriksa alamat serta titik di peta.
-2. **Kamis malam, batas pesan.** Pemilik membuka rekap tanggal kirim Sabtu dan Minggu: jumlah pesanan, total kemasan per jenis kurma, dan pesanan per kurir.
+2. **Jadwal pengiriman.** Pemilik membuka rekap tanggal kirim mendatang (akhir pekan terdekat maupun tanggal COD yang aktif): jumlah pesanan, total kemasan per jenis kurma, dan pesanan per pengiriman.
 3. **Menyiapkan kemasan.** Pemilik mencetak atau membuka daftar kemas, menandai pesanan menjadi dikemas satu per satu.
 4. **Hari kirim.** Pemilik memesan Grab atau Gojek sesuai pilihan pembeli, menyalin alamat dan koordinat ke aplikasi kurir, mencatat ongkir yang muncul, lalu menagihnya ke pembeli lewat WhatsApp dengan satu tombol.
 5. **Setelah terkirim.** Pemilik menandai pesanan selesai dan mencatat ongkir sudah lunas.
@@ -33,7 +33,7 @@ Skenario utama dalam satu minggu:
 
 **Masuk versi 1**
 
-- Beranda kerja (Hari ini): pesanan perlu tindakan, rekap akhir pekan, stok menipis.
+- Beranda kerja (Hari ini): pesanan perlu tindakan, rekap jadwal kirim mendatang, stok menipis.
 - Daftar pesanan dengan filter dan pencarian, halaman detail, dan perubahan status.
 - Rekap pengiriman per tanggal kirim dan kurir, daftar kemas, dan daftar antar yang bisa dicetak.
 - Pencatatan ongkir per pesanan: kurir sudah dipesan, nominal ongkir, status penagihan.
@@ -67,7 +67,7 @@ Nama status sama dengan PRD pelanggan: `pending_payment`, `paid`, `packed`, `shi
 | BA-04 | Pengembalian dana dilakukan pemilik di dashboard DOKU. Admin hanya mencatat bahwa dana sudah dikembalikan, beserta tanggal dan catatan | BR-14 |
 | BA-05 | Pesanan yang sudah dikirim tidak bisa dibatalkan. Komplain dicatat di catatan internal pesanan | BR-14 |
 | BA-06 | Ongkir tidak masuk total DOKU. Tiap pesanan punya status ongkir sendiri: belum dipesan, kurir dipesan, ongkir ditagih, ongkir lunas. Nominal ongkir diisi pemilik dari aplikasi kurir | BR-08, BR-09 |
-| BA-07 | Tanggal kirim pesanan boleh dipindah pemilik hanya ke Sabtu atau Minggu lain, dengan catatan. Pembeli diberi tahu lewat WhatsApp | BR-01, BR-03 |
+| BA-07 | Tanggal kirim pesanan Grab/Gojek hanya boleh dipindah pemilik ke Sabtu atau Minggu lain; pesanan COD boleh dipindah ke tanggal lain, dengan catatan wajib. Pembeli diberi tahu lewat WhatsApp | BR-01, BR-03 |
 | BA-08 | Stok diubah lewat penyesuaian bercatatan (selisih dan alasan), bukan dengan menimpa angka, dan tidak boleh negatif. Stok yang terkunci pesanan menunggu bayar ditampilkan terpisah dari stok tersedia | BR-11 |
 | BA-09 | Perubahan harga hanya berlaku untuk pesanan baru. Pesanan lama memakai harga yang sudah disalin saat dibuat | Model data pelanggan |
 | BA-10 | Toko ditutup: checkout dinonaktifkan dengan pesan, pesanan yang sudah ada tidak berubah. Tanggal libur menghilangkan tanggal itu dari pilihan pembeli | BR-02, BR-03 |
@@ -80,7 +80,7 @@ Portal admin berada di situs yang sama dengan portal pelanggan, di bawah alamat 
 
 | Alamat | Fungsi | Isi utama |
 | --- | --- | --- |
-| /admin | Hari ini | Pesanan yang butuh tindakan, rekap akhir pekan ini, stok menipis, tombol buka atau tutup toko |
+| /admin | Hari ini | Pesanan yang butuh tindakan, rekap jadwal kirim mendatang, stok menipis, tombol buka atau tutup toko |
 | /admin/pesanan | Daftar pesanan | Filter status, tanggal kirim, kurir, status ongkir, pencarian kode, nama, atau nomor WhatsApp |
 | /admin/pesanan/\[kode\] | Detail pesanan | Item, data pembeli, alamat dan peta, ubah status, blok ongkir, pembayaran DOKU, catatan internal, riwayat perubahan |
 | /admin/pengiriman | Pengiriman | Pilih tanggal kirim, lihat daftar kemas (total per varian) dan daftar antar per kurir dan kota, cetak |
@@ -105,7 +105,7 @@ Kode AD dipakai pada tugas pembangunan, berdampingan dengan kode FR, BR, dan BA.
 | Kode | Kebutuhan | Kriteria penerimaan |
 | --- | --- | --- |
 | AD-01 | Beranda Hari ini menampilkan pesanan dibayar yang belum dikemas | Urut tanggal kirim terdekat, jumlahnya sama dengan filter di daftar pesanan |
-| AD-02 | Rekap akhir pekan untuk Sabtu dan Minggu terdekat | Menghitung pesanan berstatus dibayar atau dikemas, angka sama dengan daftar kemas |
+| AD-02 | Rekap jadwal kirim mendatang untuk Sabtu/Minggu terdekat dan tanggal lain dalam 4 minggu ke depan yang memiliki pesanan COD aktif | Menghitung pesanan berstatus dibayar atau dikemas |
 | AD-03 | Peringatan stok menipis | Varian dengan stok tersedia di bawah ambang pengaturan tampil di beranda |
 | AD-04 | Tombol buka atau tutup toko di beranda | Berlaku pada checkout pelanggan berikutnya tanpa menunggu pembaruan aplikasi |
 | AD-05 | Daftar pesanan dengan filter dan pencarian | Filter status, tanggal kirim, kurir, status ongkir, dan pencarian kode, nama, atau nomor WhatsApp, dimuat per halaman dengan indeks database |
@@ -117,7 +117,7 @@ Kode AD dipakai pada tugas pembangunan, berdampingan dengan kode FR, BR, dan BA.
 | AD-11 | Catatan internal per pesanan | Tersimpan, tidak pernah tampil ke pembeli |
 | AD-12 | Cek status pembayaran ke DOKU dan tandai bayar manual | Tombol cek memanggil Edge Function yang menanyakan Check Status API DOKU dan menampilkan hasilnya, tanda manual wajib berisi alasan dan tercatat (BA-02) |
 | AD-13 | Batalkan pesanan dan catat pengembalian dana | Alasan wajib, pilihan stok kembali atau tidak, tanggal dan catatan pengembalian tersimpan (BA-03, BA-04) |
-| AD-14 | Pindah tanggal kirim | Hanya Sabtu atau Minggu, tanggal yang penuh diberi peringatan tetapi masih bisa dipilih pemilik, catatan wajib (BA-07) |
+| AD-14 | Pindah tanggal kirim | Grab/Gojek hanya Sabtu atau Minggu; COD bebas pilih tanggal; catatan wajib (BA-07) |
 | AD-15 | Daftar kemas per tanggal kirim | Total per varian sama dengan penjumlahan item pesanan dibayar dan dikemas pada tanggal itu |
 | AD-16 | Daftar antar per tanggal kirim | Dikelompokkan per kurir lalu per kota atau kabupaten, memuat nama, WhatsApp, alamat, patokan, catatan, status kemas, dan status kurir |
 | AD-17 | Cetak daftar kemas dan daftar antar | Lembar gaya cetak ukuran A4 tanpa library tambahan, terbaca hitam putih |

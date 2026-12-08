@@ -355,17 +355,19 @@ export async function adminMoveDelivery(
 ): Promise<AdminResult> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail("Tanggal harus berformat YYYY-MM-DD.");
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
-  if (weekday !== 0 && weekday !== 6) return fail("Tanggal kirim hanya Sabtu atau Minggu.");
   const trimmed = note.trim();
   if (trimmed === "") return fail("Catatan pemindahan wajib diisi.");
   const db = await getDb();
   const at = now.toISOString();
   return db.transaction(async (tx) => {
-    const row = await tx.get<{ id: number; delivery_date: string }>(
-      "SELECT id, delivery_date FROM orders WHERE code = ?",
+    const row = await tx.get<{ id: number; delivery_date: string; courier: string }>(
+      "SELECT id, delivery_date, courier FROM orders WHERE code = ?",
       [code],
     );
     if (!row) return fail("Pesanan tidak ditemukan.");
+    if (row.courier !== "COD" && weekday !== 0 && weekday !== 6) {
+      return fail("Tanggal kirim Grab/Gojek hanya Sabtu atau Minggu.");
+    }
     await tx.run("UPDATE orders SET delivery_date = ? WHERE id = ?", [date, row.id]);
     await writeAudit(tx, {
       actor,
@@ -1233,47 +1235,52 @@ export async function adminToday(now = new Date()): Promise<TodaySummary> {
     FROM orders WHERE status IN ('paid', 'packed', 'shipped') ORDER BY created_at DESC LIMIT 10`,
   );
 
-  // Rekap akhir pekan terdekat (Sabtu & Minggu) untuk pesanan yang masih
-  // dikerjakan: dibayar + dikemas (AD-02).
+  // Rekap jadwal kirim mendatang: mencakup akhir pekan terdekat (Sabtu & Minggu)
+  // ditambah semua tanggal (termasuk COD hari kerja s.d. 4 minggu ke depan) yang
+  // masih memiliki pesanan berstatus dibayar/dikemas (AD-02).
   const dayMs = 86_400_000;
-  const weekendDates: { date: string; weekdayName: "Sabtu" | "Minggu" }[] = [];
-  {
-    const probe = new Date(now.getTime() + 7 * 3_600_000); // zona Asia/Jakarta
-    for (let i = 0; i < 14 && weekendDates.length < 2; i++) {
-      const d = new Date(probe.getTime() + i * dayMs);
-      const day = d.getUTCDay();
-      if (day === 6 || day === 0) {
-        weekendDates.push({
-          date: isoDate(d),
-          weekdayName: day === 6 ? "Sabtu" : "Minggu",
-        });
-      }
+  const weekdaysId = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"] as const;
+  const probe = new Date(now.getTime() + 7 * 3_600_000); // zona Asia/Jakarta
+  const todayIso = isoDate(probe);
+  const windowEndIso = isoDate(new Date(probe.getTime() + 35 * dayMs));
+
+  const targetDates = new Set<string>();
+  let weekendCount = 0;
+  for (let i = 0; i < 14 && weekendCount < 2; i++) {
+    const d = new Date(probe.getTime() + i * dayMs);
+    const day = d.getUTCDay();
+    if (day === 6 || day === 0) {
+      targetDates.add(isoDate(d));
+      weekendCount++;
     }
   }
 
-  // Rekap akhir pekan dalam satu query gabungan (bukan satu query per pesanan):
+  // Rekap seluruh pesanan aktif dalam satu query gabungan (bukan satu query per pesanan):
   // jumlah kemasan langsung dihitung dari order_items.
-  const weekendRows = weekendDates.length
-    ? await db.all<{ delivery_date: string; courier: string; packages: number }>(
-        `SELECT o.delivery_date, o.courier, COALESCE(SUM(oi.qty), 0) AS packages
-\t\t FROM orders o LEFT JOIN order_items oi ON oi.order_id = o.id
-\t\t WHERE o.delivery_date IN (${weekendDates.map(() => "?").join(", ")})
-\t\t AND o.status IN ('paid', 'packed')
-\t\t GROUP BY o.id`,
-        weekendDates.map((entry) => entry.date),
-      )
-    : [];
-  const weekend = weekendDates.map((entry) => {
-    const rows = weekendRows.filter((row) => row.delivery_date === entry.date);
+  const upcomingRows = await db.all<{ delivery_date: string; courier: string; packages: number }>(
+    `SELECT o.delivery_date, o.courier, COALESCE(SUM(oi.qty), 0) AS packages
+     FROM orders o LEFT JOIN order_items oi ON oi.order_id = o.id
+     WHERE o.delivery_date >= ? AND o.delivery_date <= ?
+     AND o.status IN ('paid', 'packed')
+     GROUP BY o.id`,
+    [todayIso, windowEndIso],
+  );
+  for (const row of upcomingRows) {
+    targetDates.add(row.delivery_date);
+  }
+
+  const weekend = [...targetDates].sort().map((date) => {
+    const rows = upcomingRows.filter((row) => row.delivery_date === date);
     const perCourier: Record<string, number> = {};
     let packageCount = 0;
     for (const row of rows) {
       perCourier[row.courier] = (perCourier[row.courier] ?? 0) + 1;
       packageCount += row.packages;
     }
+    const dayIdx = new Date(`${date}T00:00:00Z`).getUTCDay();
     return {
-      date: entry.date,
-      weekdayName: entry.weekdayName,
+      date,
+      weekdayName: weekdaysId[dayIdx],
       orderCount: rows.length,
       packageCount,
       perCourier,

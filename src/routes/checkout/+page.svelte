@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { formatDateId, formatRupiah, formatWeight } from '#lib/format';
+	import { formatRupiah, formatWeight } from '#lib/format';
 	import {
 		backupCart,
 		CHECKOUT_DRAFT_KEY,
@@ -13,6 +13,7 @@
 	} from '#lib/cart.svelte';
 	import PageFooter from '#lib/components/PageFooter.svelte';
 	import { stickyBar } from '#lib/sticky-bar';
+	import DeliveryCalendar from '#lib/components/DeliveryCalendar.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import ProsesLoader from '#lib/components/ProsesLoader.svelte';
 	import { clearInvalid, handleInvalid } from '#lib/validation';
@@ -28,6 +29,7 @@
 	let noteValue = $state('');
 	let courierValue = $state('Grab');
 	let dateValue = $state('');
+	const activeDeliveryDates = $derived(courierValue === 'COD' ? data.codDates : data.weekendDates);
 	let latValue = $state('');
 	let lngValue = $state('');
 	let loading = $state(false);
@@ -61,6 +63,20 @@
 			});
 		}
 	});
+
+	$effect(() => {
+		const valid = activeDeliveryDates.some((option) => option.date === dateValue && !option.isFull);
+		if (dateValue && !valid) {
+			dateValue = '';
+			saveDraft();
+		}
+	});
+
+	function selectDeliveryDate(date: string): void {
+		dateValue = date;
+		formNotice = '';
+		saveDraft();
+	}
 
 	const rows = $derived.by(() => {
 		const found: {
@@ -153,7 +169,8 @@
 		cityValue = data.cities.includes(draft.city) ? draft.city : '';
 		noteValue = draft.note;
 		courierValue = ['COD', 'Grab', 'Gojek'].includes(draft.courier) ? draft.courier : 'Grab';
-		dateValue = data.deliveryDates.some((option) => option.date === draft.date && !option.isFull)
+		const validDates = courierValue === 'COD' ? data.codDates : data.weekendDates;
+		dateValue = validDates.some((option) => option.date === draft.date && !option.isFull)
 			? draft.date
 			: '';
 		latValue = draft.lat;
@@ -234,6 +251,12 @@
 			if (!kontakLengkap) kontakOpen = true;
 			if (!lokasiLengkap) lokasiOpen = true;
 			formNotice = 'Lengkapi isian yang bertanda "Belum" sebelum melanjutkan.';
+			return;
+		}
+		if (!dateValue) {
+			event.preventDefault();
+			formNotice = 'Pilih tanggal kirim di kalender sebelum melanjutkan.';
+			document.getElementById('tanggal-heading')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 			return;
 		}
 		// Pesanan akan dibuat: item yang dibeli keluar dari keranjang (cegah
@@ -586,24 +609,21 @@
 
 			<section aria-labelledby="tanggal-heading">
 				<h2 id="tanggal-heading">Tanggal kirim</h2>
-				<div class="choice-list" role="radiogroup" aria-labelledby="tanggal-heading">
-					{#each data.deliveryDates as option (option.date)}
-						<label class="choice" class:choice-on={dateValue === option.date} class:choice-off={option.isFull}>
-							<input
-								type="radio"
-								name="deliveryDate"
-								value={option.date}
-								disabled={option.isFull}
-								bind:group={dateValue}
-							/>
-							<span class="choice-label">
-								<svg class="choice-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zM9 14H7v-2h2v2zm4 0h-2v-2h2v2zm4 0h-2v-2h2v2zm-8 4H7v-2h2v2zm4 0h-2v-2h2v2zm4 0h-2v-2h2v2z" /></svg>{option.weekdayName}, {formatDateId(option.date)}
-								{#if option.isFull}<span class="badge badge-off">Penuh</span>{/if}
-							</span>
-						</label>
-					{/each}
-				</div>
-				<p class="hint">Hanya Sabtu dan Minggu. Pesanan setelah Kamis 23.59 masuk akhir pekan berikutnya.</p>
+				<input type="hidden" name="deliveryDate" value={dateValue} />
+				<DeliveryCalendar
+					options={activeDeliveryDates}
+					closedDates={data.closedDates}
+					value={dateValue}
+					onSelect={selectDeliveryDate}
+					labelledby="tanggal-heading"
+				/>
+				<p class="hint">
+					{#if courierValue === 'COD'}
+						COD bebas pilih tanggal mulai besok hingga 4 minggu ke depan. Setiap tanggal memiliki batas kuota harian.
+					{:else}
+						Grab &amp; Gojek kirim Sabtu dan Minggu hingga 4 minggu ke depan. Pesanan setelah Kamis 23.59 dimulai dari akhir pekan berikutnya.
+					{/if}
+				</p>
 			</section>
 
 			<hr class="divider" />
@@ -715,8 +735,7 @@
 		background: color-mix(in srgb, var(--rust) 7%, var(--card));
 	}
 
-	.choice:has(input:disabled),
-	.choice-off {
+	.choice:has(input:disabled) {
 		opacity: 0.55;
 		cursor: not-allowed;
 	}

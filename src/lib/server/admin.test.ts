@@ -211,7 +211,7 @@ describe("admin: stok, ongkir, tanggal, pengaturan", () => {
     expect(admin.normalizeShippingStatus(null)).toBe("pending");
   });
 
-  it("pindah tanggal hanya Sabtu/Minggu dengan catatan (BA-07)", async () => {
+  it("pindah tanggal Grab/Gojek hanya Sabtu/Minggu, COD boleh hari kerja, dengan catatan (BA-07)", async () => {
     const weekday = await admin.adminMoveDelivery("TESTCCCC", "2026-11-18", "rabu", "tes");
     expect(weekday.ok).toBe(false);
     const noNote = await admin.adminMoveDelivery("TESTCCCC", "2026-11-22", "", "tes");
@@ -220,6 +220,25 @@ describe("admin: stok, ongkir, tanggal, pengaturan", () => {
     expect(ok.ok).toBe(true);
     const detail = await admin.adminOrderDetail("TESTCCCC");
     expect(detail?.deliveryDate).toBe("2026-11-22");
+
+    await db.createOrder({
+      code: "TESTCOD1",
+      customerName: "Tes COD",
+      customerPhone: "081200000002",
+      address: "Jalan Tes No. 2",
+      city: "Jakarta Selatan",
+      lat: -6.2,
+      lng: 106.8,
+      courier: "COD",
+      deliveryDate: "2026-11-17",
+      note: null,
+      items: [{ productId: 1, qty: 1 }],
+      now,
+      paymentTimeoutMinutes: 60,
+    });
+    const codMove = await admin.adminMoveDelivery("TESTCOD1", "2026-11-19", "minta Kamis", "tes");
+    expect(codMove.ok).toBe(true);
+    expect((await admin.adminOrderDetail("TESTCOD1"))?.deliveryDate).toBe("2026-11-19");
   });
 
   it("pengaturan tervalidasi dan tercatat di audit (AD-20, BA-12)", async () => {
@@ -257,6 +276,16 @@ describe("admin: stok, ongkir, tanggal, pengaturan", () => {
     expect(today.threshold).toBe(12);
     expect(today.lowStock.length).toBeGreaterThan(0);
     expect(today.lowStock.every((row) => row.stock < 12)).toBe(true);
+  });
+
+  it("beranda: rekap jadwal mendatang mencakup pesanan COD hari kerja (AD-02)", async () => {
+    await admin.adminManualPaid("TESTCOD1", "cek mutasi", "tes");
+    const today = await admin.adminToday(new Date("2026-11-16T02:00:00Z"));
+    const codDay = today.weekend.find((entry) => entry.date === "2026-11-19");
+    expect(codDay).toBeDefined();
+    expect(codDay?.weekdayName).toBe("Kamis");
+    expect(codDay?.orderCount).toBe(1);
+    expect(codDay?.perCourier.COD).toBe(1);
   });
 
   it("beranda: pendapatan hanya menghitung pesanan lunas (tanpa ongkir)", async () => {

@@ -2,9 +2,15 @@
 // Zona Asia/Jakarta adalah UTC+7 tetap tanpa DST, jadi cukup digeser 7 jam
 // lalu memakai pembaca UTC (determinis untuk pengujian).
 
+const WEEKDAYS_ID = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"] as const;
+export type WeekdayId = (typeof WEEKDAYS_ID)[number];
+
+export const DEFAULT_WEEKEND_WEEKS = 4;
+export const DEFAULT_COD_DAYS = 28;
+
 export interface DeliveryOption {
   date: string;
-  weekdayName: "Sabtu" | "Minggu";
+  weekdayName: WeekdayId;
   isFull: boolean;
 }
 
@@ -30,9 +36,25 @@ function isoDate(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-// BR-02: pesanan sebelum batas (Kamis 23.59 usulan) masuk akhir pekan ini,
-// setelahnya masuk akhir pekan berikutnya. BR-03: dua tanggal terdekat.
-export function upcomingDeliveryDates(now: Date, settings: ScheduleSettings): DeliveryOption[] {
+function toOption(
+  d: Date,
+  settings: Pick<ScheduleSettings, "dailyCapacity" | "booked">,
+): DeliveryOption {
+  const date = isoDate(d);
+  return {
+    date,
+    weekdayName: WEEKDAYS_ID[d.getUTCDay()],
+    isFull: (settings.booked[date] ?? 0) >= settings.dailyCapacity,
+  };
+}
+
+// BR-02: pesanan Grab/Gojek sebelum batas (Kamis 23.59 usulan) dimulai akhir pekan ini,
+// setelahnya dimulai akhir pekan berikutnya. BR-03: 4 akhir pekan ke depan (8 tanggal).
+export function upcomingDeliveryDates(
+  now: Date,
+  settings: ScheduleSettings,
+  weeks = DEFAULT_WEEKEND_WEEKS,
+): DeliveryOption[] {
   const local = jakartaShifted(now);
   const daysSinceMonday = (local.getUTCDay() + 6) % 7;
   const [hourText, minuteText] = settings.cutoffTime.split(":");
@@ -53,28 +75,53 @@ export function upcomingDeliveryDates(now: Date, settings: ScheduleSettings): De
   const shiftDays = cutoffPassed ? 7 : 0;
   const mondayDate = local.getUTCDate() - daysSinceMonday;
 
-  const saturday = new Date(
-    Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), mondayDate + 5 + shiftDays),
-  );
-  const sunday = new Date(
-    Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), mondayDate + 6 + shiftDays),
-  );
-
-  return [
-    {
-      date: isoDate(saturday),
-      weekdayName: "Sabtu",
-      isFull: (settings.booked[isoDate(saturday)] ?? 0) >= settings.dailyCapacity,
-    },
-    {
-      date: isoDate(sunday),
-      weekdayName: "Minggu",
-      isFull: (settings.booked[isoDate(sunday)] ?? 0) >= settings.dailyCapacity,
-    },
-  ];
+  const options: DeliveryOption[] = [];
+  for (let week = 0; week < weeks; week++) {
+    const weekOffset = week * 7 + shiftDays;
+    const saturday = new Date(
+      Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), mondayDate + 5 + weekOffset),
+    );
+    const sunday = new Date(
+      Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), mondayDate + 6 + weekOffset),
+    );
+    options.push(toOption(saturday, settings), toOption(sunday, settings));
+  }
+  return options;
 }
 
-// BR-03: hanya tanggal Sabtu/Minggu yang ditawarkan sistem yang sah.
+// BR-01 & BR-03: pengiriman COD bebas pilih tanggal mulai H+1 (besok) s.d. 4 minggu ke depan,
+// tetap mengikuti batas kapasitas harian.
+export function codDeliveryDates(
+  now: Date,
+  settings: Pick<ScheduleSettings, "dailyCapacity" | "booked">,
+  days = DEFAULT_COD_DAYS,
+): DeliveryOption[] {
+  const local = jakartaShifted(now);
+  const options: DeliveryOption[] = [];
+  for (let offset = 1; offset <= days; offset++) {
+    const day = new Date(
+      Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + offset),
+    );
+    options.push(toOption(day, settings));
+  }
+  return options;
+}
+
+// Memilih daftar tanggal kirim sesuai kurir dan menyaring tanggal libur (BA-10).
+export function deliveryDatesForCourier(
+  now: Date,
+  courier: string,
+  settings: ScheduleSettings,
+  closedDates: readonly string[] = [],
+): DeliveryOption[] {
+  const raw =
+    courier === "COD" ? codDeliveryDates(now, settings) : upcomingDeliveryDates(now, settings);
+  return closedDates.length === 0
+    ? raw
+    : raw.filter((option) => !closedDates.includes(option.date));
+}
+
+// BR-03: hanya tanggal yang ditawarkan sistem untuk kurir tersebut yang sah.
 export function isDeliverableDate(date: string, options: DeliveryOption[]): boolean {
   return options.some((option) => option.date === date && !option.isFull);
 }

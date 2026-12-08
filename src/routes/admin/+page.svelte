@@ -122,14 +122,14 @@
 		{/if}
 	</div>
 
-	<!-- Rekap akhir pekan (AD-02) -->
+	<!-- Rekap jadwal kirim mendatang (AD-02) -->
 	<div class="section-head">
-		<h2>Akhir pekan ini</h2>
+		<h2>Jadwal kirim mendatang</h2>
 	</div>
 	<div class="surface">
 		{#each today.weekend as day (day.date)}
 			<div class="recap-line">
-				<span class="day">{day.weekdayName}, {formatDateId(day.date)}</span>
+				<span class="day">{formatDateId(day.date)}</span>
 				<span class="sum tabular">
 					{day.orderCount} pesanan · {day.packageCount} kemasan<br />
 					antar:

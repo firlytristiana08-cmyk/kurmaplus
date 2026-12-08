@@ -47,7 +47,7 @@
 
 <main class="wrap">
 	<section class="intro">
-		<h1>Kurma enak untuk tiap hari — dikirim tiap akhir pekan.</h1>
+		<h1>Kurma enak untuk tiap hari — dikirim ke seluruh Jabodetabek.</h1>
 	</section>
 
 	<ul class="varian-list">

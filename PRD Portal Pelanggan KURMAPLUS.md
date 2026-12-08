@@ -4,7 +4,7 @@ Nov 14, 2026 · @Oceana Luma
 
 ## Ringkasan dan tujuan
 
-Portal pelanggan KURMAPLUS adalah toko online mobile-first (PWA) untuk menjual tiga kurma, yaitu sukari, ajwa, dan tunisia, dengan pembayaran lewat DOKU dan pengiriman hanya Sabtu dan Minggu di Jabodetabek lewat Grab atau Gojek dengan ongkir dibayar pembeli. Dokumen ini hanya mencakup portal pelanggan; portal admin dibuat di PRD terpisah.
+Portal pelanggan KURMAPLUS adalah toko online mobile-first (PWA) untuk menjual tiga kurma, yaitu sukari, ajwa, dan tunisia, dengan pembayaran lewat DOKU dan pengiriman di Jabodetabek lewat COD (bebas pilih tanggal mulai H+1 s.d. 4 minggu ke depan), Grab, atau Gojek (Sabtu dan Minggu hingga 4 minggu ke depan) dengan ongkir dibayar pembeli. Dokumen ini hanya mencakup portal pelanggan; portal admin dibuat di PRD terpisah.
 
 Tujuan versi 1:
 
@@ -25,7 +25,7 @@ Pembeli membuka link toko dari WhatsApp, Instagram, atau teman, hampir selalu di
 
 Skenario utama:
 
-1. Pembeli membuka halaman kurma sukari, memilih 1 kg, menandai lokasi, memilih Grab atau Gojek, membaca info bahwa ongkir dibayar pemesan, memilih hari Sabtu, membayar, dan melihat halaman pesanan.
+1. Pembeli membuka halaman kurma sukari, memilih 1 kg, menandai lokasi, memilih COD, Grab, atau Gojek, membaca info bahwa ongkir dibayar pemesan, memilih tanggal kirim pada kalender, membayar, dan melihat halaman pesanan.
 2. Pembeli mengganti pilihan kurir dari Grab ke Gojek, dan total pesanan tidak berubah karena ongkir tidak masuk di dalamnya.
 3. Pembeli tidak membayar dalam batas waktu, pesanan kedaluwarsa, dan stok kembali otomatis.
 4. Pembeli menutup halaman setelah bayar, lalu mengecek pesanan di halaman lacak dengan kode pesanan dan 4 digit terakhir nomor WhatsApp.
@@ -38,7 +38,7 @@ Versi 1 hanya memuat yang dibutuhkan untuk menerima pesanan dan pembayaran perta
 
 - Katalog 3 produk (sukari, ajwa, tunisia) dengan 9 varian ukuran, masing-masing punya harga dan stok sendiri.
 - Keranjang, checkout tanpa akun, dan penandaan lokasi di peta.
-- Pilihan kurir Grab atau Gojek dengan info singkat bahwa ongkir dibayar pemesan, serta pilihan tanggal kirim Sabtu atau Minggu.
+- Pilihan pengiriman COD, Grab, atau Gojek dengan info singkat bahwa ongkir dibayar pemesan, serta pemilih kalender tanggal kirim (Sabtu dan Minggu s.d. 4 minggu ke depan untuk Grab/Gojek; mulai besok H+1 s.d. 4 minggu ke depan untuk COD).
 - Pembayaran lewat DOKU Checkout, status bayar otomatis.
 - Halaman status pesanan dan halaman lacak.
 - PWA yang bisa dipasang di layar utama HP.
@@ -49,7 +49,7 @@ Versi 1 hanya memuat yang dibutuhkan untuk menerima pesanan dan pembayaran perta
 - Akun pembeli dan login, voucher dan diskon, ulasan produk.
 - Notifikasi push dan WhatsApp otomatis (WhatsApp API berbayar).
 - Perhitungan dan tampilan tarif ongkir di toko, kurir lain, ambil di tempat, dan pengiriman di luar Jabodetabek.
-- Bayar di tempat (COD) dan bahasa selain Indonesia.
+- Bahasa selain Indonesia.
 
 **Ketergantungan pada portal admin.** Portal admin dibuat setelah portal ini, sehingga data awal (produk, harga, stok, pengaturan ongkir dan jadwal) dimasukkan lewat berkas seed dan perintah SQL Supabase (`supabase db push` atau SQL Editor). Skema data di bagian Model data sudah disiapkan agar admin nanti langsung memakai tabel yang sama.
 
@@ -59,19 +59,19 @@ Semua nilai di kolom kanan disimpan sebagai pengaturan, bukan ditulis mati di ko
 
 | Kode | Aturan | Nilai awal |
 | --- | --- | --- |
-| BR-01 | Pengiriman hanya hari Sabtu dan Minggu, dihitung dalam zona waktu Asia/Jakarta | Sabtu, Minggu |
-| BR-02 | Pesanan yang dibuat sebelum batas pesan masuk jadwal akhir pekan itu, setelahnya masuk akhir pekan berikutnya | Kamis 23.59 (usulan) |
-| BR-03 | Pembeli memilih satu tanggal kirim dari tanggal Sabtu atau Minggu yang masih tersedia | 2 tanggal terdekat |
-| BR-04 | Setiap tanggal kirim punya batas jumlah pesanan, tanggal yang penuh tidak bisa dipilih | (belum ditentukan) |
+| BR-01 | Pengiriman Grab/Gojek dilakukan Sabtu dan Minggu hingga 4 minggu ke depan; pengiriman COD bebas pilih tanggal mulai H+1 (besok) hingga 4 minggu ke depan, dalam zona waktu Asia/Jakarta | Grab/Gojek: Sabtu–Minggu; COD: setiap hari |
+| BR-02 | Untuk Grab/Gojek, pesanan yang dibuat sebelum batas pesan masuk mulai akhir pekan itu, setelahnya dimulai dari akhir pekan berikutnya | Kamis 23.59 (usulan) |
+| BR-03 | Pembeli memilih satu tanggal kirim lewat kalender sesuai metode pengiriman (Grab/Gojek: 4 akhir pekan ke depan; COD: H+1 s.d. 4 minggu ke depan) | 4 minggu ke depan |
+| BR-04 | Setiap tanggal kirim (baik Grab/Gojek maupun COD) punya batas jumlah pesanan harian, tanggal yang penuh tidak bisa dipilih | 20 pesanan/hari |
 | BR-05 | Area layanan hanya Jabodetabek: pembeli memilih kota atau kabupaten dari daftar dan titik peta harus berada dalam batas koordinat Jabodetabek | Daftar kota/kabupaten Jabodetabek |
 | BR-06 | Titik peta pembeli disimpan sebagai tujuan kurir, tanpa perhitungan jarak atau tarif | Titik peta wajib |
-| BR-07 | Pembeli memilih satu kurir, Grab atau Gojek. Tidak ada kurir lain, pengiriman sendiri oleh pemilik, atau ambil di tempat | Grab, Gojek |
+| BR-07 | Pembeli memilih satu pengiriman: COD, Grab, atau Gojek. Tidak ada kurir lain atau ambil di tempat | COD, Grab, Gojek |
 | BR-08 | Ongkir kurir dibayar oleh pemesan dan tidak termasuk total pesanan di DOKU. Toko tidak menghitung atau menampilkan tarif. Tidak ada gratis ongkir | Info singkat di checkout dan halaman pesanan |
 | BR-09 | Pemilik memesan kurir lewat aplikasi pilihan pembeli untuk tanggal kirim, dan cara pemesan membayar ongkirnya mengikuti kebijakan pemilik | (cara bayar ongkir belum ditentukan) |
 | BR-10 | Total = subtotal, dalam rupiah bulat, tanpa ongkir dan tanpa baris pajak | Rp, bilangan bulat |
 | BR-11 | Stok dikelola per varian, dikunci saat pesanan dibuat dan dikembalikan jika pesanan kedaluwarsa atau gagal | Dikunci saat order dibuat |
 | BR-12 | Pesanan yang belum dibayar kedaluwarsa setelah batas waktu bayar | 60 menit |
-| BR-13 | Satu pesanan dibayar penuh di muka lewat DOKU, tanpa cicilan dan tanpa COD | DOKU Checkout |
+| BR-13 | Satu pesanan dibayar penuh di muka lewat DOKU (termasuk QRIS), tanpa cicilan | DOKU Checkout |
 | BR-14 | Pembeli tidak membatalkan sendiri setelah bayar, perubahan atau komplain ditangani pemilik lewat WhatsApp | Manual |
 
 ## Halaman dan alur
@@ -80,21 +80,21 @@ Enam halaman utama, semuanya dirancang untuk layar HP lebih dulu. Setiap produk 
 
 | Alamat | Fungsi | Isi utama |
 | --- | --- | --- |
-| / | Katalog | 3 produk, ringkasan jadwal kirim dan kurir Grab atau Gojek |
+| / | Katalog | 3 produk, ringkasan jadwal kirim dan pilihan COD, Grab, atau Gojek |
 | /kurma/\[slug\] | Detail produk | Foto asli, deskripsi, pilihan ukuran, jumlah, stok, tombol tambah ke keranjang |
 | /keranjang | Keranjang | Daftar item, ubah jumlah, subtotal |
 | /checkout | Checkout satu halaman | Kontak, lokasi di peta, pilihan kurir, tanggal kirim, ringkasan biaya, tombol bayar |
 | /pesanan/\[kode\] | Status pesanan | Status, ringkasan, tanggal kirim, tombol chat WhatsApp |
 | /lacak | Lacak pesanan | Kode pesanan dan 4 digit terakhir nomor WhatsApp |
 
-Halaman pendukung: /info (cara pesan, jadwal, ongkir, kontak), /privasi, halaman 404, dan halaman offline.
+Halaman pendukung: /info (cara pesan, jadwal, ongkir, kontak WhatsApp pemilik & alamat toko), /privasi, halaman 404, dan halaman offline.
 
 Alur pembelian:
 
 1. Pembeli memilih produk dan ukuran, lalu menambahkannya ke keranjang.
 2. Di checkout, pembeli mengisi nama, nomor WhatsApp, alamat, kota atau kabupaten, dan patokan.
 3. Pembeli menandai titik di peta, lewat tombol lokasi saya atau dengan menggeser pin. Titik ini menjadi tujuan kurir.
-4. Pembeli memilih kurir (Grab atau Gojek) dan tanggal kirim. Di bawahnya ada info singkat, misalnya: Ongkir Grab atau Gojek dibayar pemesan, tidak termasuk total ini.
+4. Pembeli memilih pengiriman (COD, Grab, atau Gojek) dan memilih tanggal kirim pada kalender. Di bawahnya ada info singkat, misalnya: Ongkir dibayar langsung saat barang datang, tidak termasuk total ini.
 5. Tombol bayar membuat pesanan, mengunci stok, dan mengarahkan pembeli ke halaman pembayaran DOKU.
 6. Setelah bayar, pembeli kembali ke halaman status pesanan yang menampilkan status terkini.
 
@@ -111,8 +111,8 @@ Setiap baris punya kriteria penerimaan yang bisa diuji. Tugas pembangunan meruju
 | FR-03 | Keranjang tersimpan di perangkat dan divalidasi ulang oleh server saat checkout | Harga dan stok yang dipakai selalu dari server, perbedaan ditampilkan ke pembeli |
 | FR-04 | Pembeli mengisi nama, WhatsApp, alamat, kota atau kabupaten, patokan, dan catatan opsional | Nomor 08... dan +62... disimpan seragam sebagai 62..., kolom wajib ditandai jelas |
 | FR-05 | Pembeli menandai lokasi di peta | Ada tombol lokasi saya, pin bisa digeser, checkout tidak bisa dilanjutkan tanpa pin |
-| FR-06 | Pembeli memilih kurir Grab atau Gojek dan melihat info bahwa ongkir dibayar pemesan | Info singkat terlihat di checkout dan halaman pesanan, tidak ada tarif atau angka ongkir, titik di luar area layanan ditolak dengan pesan yang jelas |
-| FR-07 | Pembeli memilih tanggal kirim | Hanya Sabtu dan Minggu yang sah menurut BR-02, tanggal penuh tidak bisa dipilih |
+| FR-06 | Pembeli memilih COD, Grab, atau Gojek dan melihat info bahwa ongkir dibayar pemesan | Info singkat terlihat di checkout dan halaman pesanan, tidak ada tarif atau angka ongkir, titik di luar area layanan ditolak dengan pesan yang jelas |
+| FR-07 | Pembeli memilih tanggal kirim lewat tampilan kalender | Grab/Gojek: hanya Sabtu dan Minggu hingga 4 minggu ke depan menurut BR-02; COD: tanggal mana saja mulai H+1 s.d. 4 minggu ke depan; tanggal penuh atau libur tidak bisa dipilih |
 | FR-08 | Ringkasan biaya tampil sebelum bayar | Subtotal, total, kurir, dan tanggal kirim terlihat bersama, dengan catatan ongkir dibayar pemesan |
 | FR-09 | Tombol bayar membuat pesanan dan mengunci stok dalam satu transaksi database | Jika stok kurang, pesanan tidak dibuat dan keranjang diperbarui dengan pesan yang jelas |
 | FR-10 | Pembuatan pesanan dilindungi dari spam | Proteksi CAPTCHA Supabase lolos dan jumlah pesanan per IP dibatasi |

@@ -21,14 +21,16 @@ import {
 import { sudahPenuh } from "#lib/server/rate-limit";
 import {
   type DeliveryOption,
+  deliveryDatesForCourier,
   isDeliverableDate,
-  upcomingDeliveryDates,
 } from "#lib/server/schedule";
 import { checkoutSchema, normalizePhone } from "#lib/server/validation";
 
 export interface CheckoutData {
   products: ProductView[];
-  deliveryDates: DeliveryOption[];
+  weekendDates: DeliveryOption[];
+  codDates: DeliveryOption[];
+  closedDates: string[];
   cities: readonly string[];
   previewPayment: boolean;
   storeOpen: boolean;
@@ -47,16 +49,21 @@ function closedDatesOf(settings: Record<string, string>): string[] {
 export const load = async ({ url }): Promise<CheckoutData> => {
   const settings = await getSettings();
   const closedDates = closedDatesOf(settings);
-  const deliveryDates = upcomingDeliveryDates(new Date(), {
+  const now = new Date();
+  const scheduleSettings = {
     cutoffWeekday: Number(settings.order_cutoff_weekday),
     cutoffTime: settings.order_cutoff_time ?? "23:59",
     dailyCapacity: Number(settings.daily_capacity),
     booked: await bookedCounts(),
-    // BA-10: tanggal libur menghilangkan tanggal itu dari pilihan pembeli.
-  }).filter((option) => !closedDates.includes(option.date));
+  };
+  // BA-10: tanggal libur menghilangkan tanggal itu dari pilihan pembeli.
+  const weekendDates = deliveryDatesForCourier(now, "Grab", scheduleSettings, closedDates);
+  const codDates = deliveryDatesForCourier(now, "COD", scheduleSettings, closedDates);
   return {
     products: await listProducts(),
-    deliveryDates,
+    weekendDates,
+    codDates,
+    closedDates,
     cities: JABODETABEK_CITIES,
     previewPayment: loadDokuConfig(process.env) === null,
     storeOpen: settings.store_open !== "0",
@@ -140,7 +147,7 @@ export const actions: Actions = {
       });
     }
 
-    const deliveryDates = upcomingDeliveryDates(now, {
+    const deliveryDates = deliveryDatesForCourier(now, parsed.output.courier, {
       cutoffWeekday: Number(settings.order_cutoff_weekday),
       cutoffTime: settings.order_cutoff_time ?? "23:59",
       dailyCapacity: Number(settings.daily_capacity),
@@ -148,7 +155,10 @@ export const actions: Actions = {
     });
     if (!isDeliverableDate(parsed.output.deliveryDate, deliveryDates)) {
       return fail(400, {
-        message: "Tanggal kirim tidak tersedia. Pilih Sabtu atau Minggu yang masih kosong.",
+        message:
+          parsed.output.courier === "COD"
+            ? "Tanggal kirim COD tidak tersedia atau penuh. Pilih tanggal lain mulai besok."
+            : "Tanggal kirim tidak tersedia. Pilih Sabtu atau Minggu yang masih kosong.",
       });
     }
 

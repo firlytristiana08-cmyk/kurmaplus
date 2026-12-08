@@ -358,7 +358,7 @@
 	<div class="surface">
 		<form method="POST" action="?/tanggal" use:enhance={localEnhance()}>
 			<h2 class="card-title">Pindah tanggal kirim</h2>
-			<p class="muted">Hanya Sabtu atau Minggu (BA-07). Pembeli perlu diberi tahu lewat WhatsApp.</p>
+			<p class="muted">Untuk Grab/Gojek hanya Sabtu atau Minggu; untuk COD bebas pilih tanggal (BA-07). Pembeli perlu diberi tahu lewat WhatsApp.</p>
 			<div class="field">
 				<label for="tanggal-baru">Tanggal kirim baru</label>
 				<input id="tanggal-baru" name="date" type="date" required />
