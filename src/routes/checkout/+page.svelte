@@ -467,7 +467,7 @@
 					aria-controls="kontak-body"
 					onclick={() => (kontakOpen = !kontakOpen)}
 				>
-					<span class="acc-title"><span class="step-num">1</span>Informasi pribadi (kontak)</span>
+					<span class="acc-title"><span class="step-num">1</span>Informasi Pribadi</span>
 					<span class="badge" class:badge-ok={kontakLengkap} class:badge-off={!kontakLengkap}>
 						{#if kontakLengkap}
 							<svg class="acc-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" /></svg>Lengkap
