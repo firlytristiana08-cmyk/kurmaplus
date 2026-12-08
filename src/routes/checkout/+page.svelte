@@ -37,8 +37,8 @@
 	let mapMessage = $state('');
 	let formNotice = $state('');
 	let justSubmitted = $state(false);
-	// Kategori form (dropdown): default tertutup.
-	let kontakOpen = $state(false);
+	// Kategori form (dropdown): kontak dibuka otomatis bila belum lengkap.
+	let kontakOpen = $state(true);
 	let lokasiOpen = $state(false);
 	// Item checkout: daftar "beli langsung" bila ada, selain itu isi keranjang.
 	let directBuy = $state<CartItem[] | null | undefined>(undefined);
@@ -227,6 +227,14 @@
 		} else {
 			restoreDraft();
 		}
+		untrack(() => {
+			if (kontakLengkap) {
+				kontakOpen = false;
+				if (!lokasiLengkap) {
+					lokasiOpen = true;
+				}
+			}
+		});
 	}
 
 	function onInputCapture(event: Event): void {
@@ -459,7 +467,7 @@
 					aria-controls="kontak-body"
 					onclick={() => (kontakOpen = !kontakOpen)}
 				>
-					<span class="acc-title">Informasi pribadi (kontak)</span>
+					<span class="acc-title"><span class="step-num">1</span>Informasi pribadi (kontak)</span>
 					<span class="badge" class:badge-ok={kontakLengkap} class:badge-off={!kontakLengkap}>
 						{#if kontakLengkap}
 							<svg class="acc-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" /></svg>Lengkap
@@ -524,7 +532,7 @@
 					aria-controls="lokasi-body"
 					onclick={() => (lokasiOpen = !lokasiOpen)}
 				>
-					<span class="acc-title">Lokasi pengiriman</span>
+					<span class="acc-title"><span class="step-num">2</span>Lokasi pengiriman</span>
 					<span class="badge" class:badge-ok={lokasiLengkap} class:badge-off={!lokasiLengkap}>
 						{#if lokasiLengkap}
 							<svg class="acc-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" /></svg>Lengkap
@@ -578,7 +586,7 @@
 			<hr class="divider" />
 
 			<section aria-labelledby="kurir-heading">
-				<h2 id="kurir-heading">Pengiriman</h2>
+				<h2 id="kurir-heading" class="step-h2"><span class="step-num">3</span>Pengiriman</h2>
 				<div class="choice-list" role="radiogroup" aria-labelledby="kurir-heading">
 					<label class="choice" class:choice-on={courierValue === 'COD'}>
 						<input type="radio" name="courier" value="COD" bind:group={courierValue} />
@@ -608,7 +616,7 @@
 			<hr class="divider" />
 
 			<section aria-labelledby="tanggal-heading">
-				<h2 id="tanggal-heading">Tanggal kirim</h2>
+				<h2 id="tanggal-heading" class="step-h2"><span class="step-num">4</span>Tanggal kirim</h2>
 				<input type="hidden" name="deliveryDate" value={dateValue} />
 				<DeliveryCalendar
 					options={activeDeliveryDates}
@@ -629,7 +637,7 @@
 			<hr class="divider" />
 
 			<section aria-labelledby="ringkasan-heading">
-				<h2 id="ringkasan-heading">Ringkasan</h2>
+				<h2 id="ringkasan-heading" class="step-h2"><span class="step-num">5</span>Ringkasan</h2>
 				<ul class="summary-list">
 					{#each rows as row (row.productId)}
 						<li>
@@ -764,6 +772,31 @@
 
 	.acc-title {
 		flex: 1;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.step-h2 {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.step-num {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.5rem;
+		height: 1.5rem;
+		flex: none;
+		border-radius: 999px;
+		background: var(--sand);
+		color: var(--ink);
+		font-family: 'Figtree', system-ui, sans-serif;
+		font-size: 0.8125rem;
+		font-weight: 800;
+		font-variant-numeric: tabular-nums;
 	}
 
 	.acc-icon {
