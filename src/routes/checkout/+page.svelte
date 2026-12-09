@@ -120,10 +120,7 @@
 			EMAIL_RE.test(emailValue.trim())
 	);
 	const lokasiLengkap = $derived(
-		addressValue.trim().length >= 5 &&
-			addressValue.trim().length <= 200 &&
-			cityValue !== '' &&
-			pinSet
+		addressValue.trim().length >= 5 && addressValue.trim().length <= 200 && pinSet
 	);
 
 	// Isian form yang tersimpan di riwayat peramban (opsi A): kembali ke halaman
@@ -171,7 +168,7 @@
 		phoneValue = draft.phone;
 		emailValue = draft.email;
 		addressValue = draft.address;
-		cityValue = data.cities.includes(draft.city) ? draft.city : '';
+		cityValue = draft.city || '';
 		noteValue = draft.note;
 		courierValue = ['COD', 'Grab', 'Gojek'].includes(draft.courier) ? draft.courier : 'Grab';
 		const validDates = courierValue === 'COD' ? data.codDates : data.weekendDates;
@@ -345,6 +342,12 @@
 						'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
 				})
 				.addTo(map);
+			const resizeObserver = new ResizeObserver(() => {
+				map.invalidateSize();
+			});
+			resizeObserver.observe(node);
+			requestAnimationFrame(() => map.invalidateSize());
+			const sizeTimer = setTimeout(() => map.invalidateSize(), 180);
 			// Ikon pin kustom (SVG inline). Ikon bawaan Leaflet memakai berkas PNG
 			// yang kerap gagal dimuat setelah proses build, dan warnanya biru di
 			// luar identitas toko. Pin terisi warna bata dengan titik putih dan
@@ -415,6 +418,8 @@
 			locateButton?.addEventListener('click', onLocate);
 
 			cleanup = () => {
+				clearTimeout(sizeTimer);
+				resizeObserver.disconnect();
 				geocodeAbort?.abort();
 				locateButton?.removeEventListener('click', onLocate);
 				map.remove();
@@ -503,6 +508,7 @@
 			<input type="hidden" name="items" value={itemsJson} />
 			<input type="hidden" name="lat" value={latValue} />
 			<input type="hidden" name="lng" value={lngValue} />
+			<input type="hidden" name="city" value={cityValue} />
 
 			<section class="acc" aria-labelledby="kontak-heading">
 				<h2 class="acc-h2" id="kontak-heading">
@@ -549,7 +555,6 @@
 						required
 						bind:value={phoneValue}
 					/>
-					<p class="hint">Dipakai untuk konfirmasi pengiriman dan melacak pesanan.</p>
 				</div>
 				<div class="field">
 					<label for="email">Email <span class="required-mark">*</span></label>
@@ -562,7 +567,6 @@
 						required
 						bind:value={emailValue}
 					/>
-					<p class="hint">Detail pesanan dan bukti pembayaran dikirim ke email ini.</p>
 				</div>
 				</div>
 			</section>
@@ -590,44 +594,39 @@
 				</button>
 				</h2>
 				<div id="lokasi-body" class="acc-body" hidden={!lokasiOpen}>
-				<div class="map-block">
-					<div id="peta-checkout" class="map" role="application" aria-label="Peta lokasi pengiriman" use:mapSetup></div>
-					<button type="button" id="tombol-lokasi" class="btn btn-secondary">Gunakan lokasi saya</button>
-					{#if mapMessage}
-						<p class="error-text" role="status">{mapMessage}</p>
-					{:else if geocoding}
-						<p class="hint" role="status">Mengambil alamat dari titik pin…</p>
-					{:else if pinSet}
-						<p class="hint">Titik tujuan terpasang: {latValue}, {lngValue}.</p>
-					{:else}
-						<p class="hint">Ketuk peta atau pakai tombol Lokasi saya untuk memasang titik tujuan kurir.</p>
-					{/if}
-				</div>
-				<div class="field">
-					<label for="address">Alamat <span class="required-mark">*</span></label>
-					<textarea
-						id="address"
-						name="address"
-						required
-						minlength="5"
-						autocomplete="street-address"
-						bind:value={addressValue}
-					></textarea>
-					<p class="hint">Terisi otomatis dari titik pin; lengkapi nomor rumah atau blok bila perlu.</p>
-				</div>
-				<div class="field">
-					<label for="city">Kota atau kabupaten <span class="required-mark">*</span></label>
-					<select id="city" name="city" required bind:value={cityValue}>
-						<option value="" disabled>Pilih kota/kabupaten</option>
-						{#each data.cities as city (city)}
-							<option value={city}>{city}</option>
-						{/each}
-					</select>
-				</div>
-				<div class="field">
-					<label for="note">Patokan atau catatan (opsional)</label>
-					<input id="note" name="note" type="text" maxlength="500" bind:value={noteValue} />
-				</div>
+				{#if lokasiOpen}
+					<div class="map-block">
+						<div id="peta-checkout" class="map" role="application" aria-label="Peta lokasi pengiriman" use:mapSetup></div>
+						<button type="button" id="tombol-lokasi" class="btn btn-secondary">Gunakan lokasi saya</button>
+						{#if mapMessage}
+							<p class="error-text" role="status">{mapMessage}</p>
+						{:else if geocoding}
+							<p class="hint" role="status">Mengambil alamat dari titik pin…</p>
+						{:else if pinSet}
+							<p class="hint">Titik tujuan terpasang: {latValue}, {lngValue}.</p>
+						{:else}
+							<p class="hint">Ketuk peta atau pakai tombol Lokasi saya untuk memasang titik tujuan kurir.</p>
+						{/if}
+					</div>
+				{/if}
+				{#if pinSet}
+					<div class="field">
+						<label for="address">Alamat <span class="required-mark">*</span></label>
+						<textarea
+							id="address"
+							name="address"
+							required
+							minlength="5"
+							autocomplete="street-address"
+							bind:value={addressValue}
+						></textarea>
+						<p class="hint">Terisi otomatis dari titik pin; lengkapi nomor rumah atau blok bila perlu.</p>
+					</div>
+					<div class="field">
+						<label for="note">Patokan atau catatan (opsional)</label>
+						<input id="note" name="note" type="text" maxlength="500" bind:value={noteValue} />
+					</div>
+				{/if}
 				</div>
 			</section>
 
@@ -677,7 +676,7 @@
 					{#if courierValue === 'COD'}
 						COD bebas pilih tanggal mulai besok hingga 4 minggu ke depan. Setiap tanggal memiliki batas kuota harian.
 					{:else}
-						Grab &amp; Gojek kirim Sabtu dan Minggu hingga 4 minggu ke depan. Pesanan setelah Kamis 23.59 dimulai dari akhir pekan berikutnya.
+						Pesanan setelah Kamis 23.59 dimulai dari akhir pekan berikutnya.
 					{/if}
 				</p>
 			</section>
@@ -744,6 +743,11 @@
 		overflow: hidden;
 		background: var(--sand);
 		isolation: isolate;
+	}
+
+	:global(.map .leaflet-tile),
+	:global(.map .leaflet-container img) {
+		max-width: none;
 	}
 
 	.choice-label {

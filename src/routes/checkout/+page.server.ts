@@ -126,9 +126,8 @@ export const actions: Actions = {
         message: "Nomor WhatsApp tidak sah. Gunakan format 08… atau +62…",
       });
     }
-    if (!isServiceCity(parsed.output.city)) {
-      return fail(400, { message: "Kota atau kabupaten di luar area layanan." });
-    }
+    const resolvedCity =
+      parsed.output.city && isServiceCity(parsed.output.city) ? parsed.output.city : "Jabodetabek";
 
     const settings = await getSettings();
     // BA-10: toko tutup menonaktifkan checkout dengan pesan; pesanan lama tetap.
@@ -184,7 +183,7 @@ export const actions: Actions = {
       customerPhone: phone,
       email: parsed.output.email,
       address: parsed.output.address,
-      city: parsed.output.city,
+      city: resolvedCity,
       lat: parsed.output.lat,
       lng: parsed.output.lng,
       courier: parsed.output.courier,
@@ -223,7 +222,7 @@ export const actions: Actions = {
               phone,
               email: parsed.output.email,
               address: parsed.output.address,
-              city: parsed.output.city,
+              city: resolvedCity,
             },
             callbackUrl: `${publicBaseUrl(url.origin)}/pesanan/${code}?dari=pembayaran`,
             notificationUrl: `${publicBaseUrl(url.origin)}/api/webhook/doku`,

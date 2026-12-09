@@ -3,7 +3,6 @@
 // modul server PRD: memisahkan skema validasi dari akses data.
 
 import * as v from "valibot";
-import { JABODETABEK_CITIES } from "./geo";
 
 // FR-04: nomor 08... dan +62... disimpan seragam sebagai 62...
 export function normalizePhone(raw: string): string | null {
@@ -44,7 +43,7 @@ export const checkoutSchema = v.object({
     v.minLength(5, "Alamat minimal 5 karakter."),
     v.maxLength(200, "Alamat maksimal 200 karakter."),
   ),
-  city: v.picklist([...JABODETABEK_CITIES], "Kota atau kabupaten belum dipilih."),
+  city: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(80)), ""),
   note: v.optional(v.pipe(v.string(), v.maxLength(500, "Catatan maksimal 500 karakter.")), ""),
   courier: v.picklist(["COD", "Grab", "Gojek"], "Pilih metode pengiriman."),
   deliveryDate: v.pipe(v.string(), v.regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal kirim tidak sah.")),
