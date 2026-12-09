@@ -37,8 +37,6 @@
 	let mapMessage = $state('');
 	let locating = $state(false);
 	let geocoding = $state(false);
-	let autoFilledAddress = $state(false);
-	let autoFilledCity = $state(false);
 	let geocodeSeq = 0;
 	let geocodeAbort: AbortController | null = null;
 	let formNotice = $state('');
@@ -242,10 +240,6 @@
 
 	function onInputCapture(event: Event): void {
 		clearInvalid(event);
-		if (event.target instanceof HTMLElement) {
-			if (event.target.id === 'address') autoFilledAddress = false;
-			if (event.target.id === 'city') autoFilledCity = false;
-		}
 		formNotice = '';
 		saveDraft();
 	}
@@ -264,13 +258,11 @@
 			if (!res.ok || seq !== geocodeSeq) return;
 			const payload = (await res.json()) as { address?: string; city?: string };
 			if (seq !== geocodeSeq) return;
-			if (payload.address && (addressValue.trim() === '' || autoFilledAddress)) {
+			if (payload.address) {
 				addressValue = payload.address;
-				autoFilledAddress = true;
 			}
-			if (payload.city && data.cities.includes(payload.city) && (cityValue === '' || autoFilledCity)) {
+			if (payload.city && data.cities.includes(payload.city)) {
 				cityValue = payload.city;
-				autoFilledCity = true;
 			}
 			saveDraft();
 		} catch {

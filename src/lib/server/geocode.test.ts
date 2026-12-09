@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { formatIndonesianAddress, matchJabodetabekCity } from "./geocode";
+import {
+  formatIndonesianAddress,
+  formatPhotonAddress,
+  matchJabodetabekCity,
+  reverseGeocodeNominatim,
+} from "./geocode";
 
 describe("geocode (reverse geocoding alamat Indonesia)", () => {
   it("memformat alamat Indonesia secara rapi dan bebas duplikat", () => {
@@ -34,5 +39,43 @@ describe("geocode (reverse geocoding alamat Indonesia)", () => {
     expect(matchJabodetabekCity({ county: "Kabupaten Bogor" })).toBe("Kabupaten Bogor");
     expect(matchJabodetabekCity({ city: "Kota Depok" })).toBe("Kota Depok");
     expect(matchJabodetabekCity({ city: "Bandung" })).toBe("");
+  });
+
+  it("memformat alamat Photon dan otomatis beralih ke Photon bila Nominatim gagal", async () => {
+    expect(
+      formatPhotonAddress({
+        name: "Jalan Cibubur II",
+        locality: "RW 04",
+        district: "Ciracas",
+        city: "Jakarta Timur",
+        postcode: "16340",
+      }),
+    ).toBe("Jalan Cibubur II, RW 04, Ciracas, Jakarta Timur, 16340");
+
+    const mockFetch = (async (url: string) => {
+      if (url.includes("nominatim.openstreetmap.org")) {
+        return new Response("blocked", { status: 429 });
+      }
+      return new Response(
+        JSON.stringify({
+          features: [
+            {
+              properties: {
+                name: "Jalan Cibubur II",
+                locality: "RW 04",
+                district: "Ciracas",
+                city: "Jakarta Timur",
+                postcode: "16340",
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    }) as typeof fetch;
+
+    const result = await reverseGeocodeNominatim(-6.3489, 106.8752, mockFetch);
+    expect(result.address).toBe("Jalan Cibubur II, RW 04, Ciracas, Jakarta Timur, 16340");
+    expect(result.city).toBe("Kota Jakarta Timur");
   });
 });

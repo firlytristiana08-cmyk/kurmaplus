@@ -106,8 +106,9 @@ export function formatIndonesianAddress(payload: NominatimResponse): string {
   }
 
   const streetBase = addr.road ?? addr.pedestrian ?? addr.residential ?? addr.footway ?? "";
-  const street =
-    streetBase && addr.house_number ? `${streetBase} No. ${addr.house_number}` : streetBase;
+  const houseNo = addr.house_number?.trim() ?? "";
+  const houseText = houseNo ? (/^no\.?\s*/i.test(houseNo) ? houseNo : `No. ${houseNo}`) : "";
+  const street = streetBase && houseText ? `${streetBase} ${houseText}` : streetBase;
   const area = addr.neighbourhood ?? addr.hamlet ?? addr.village ?? addr.suburb ?? "";
   const district = addr.city_district ?? addr.district ?? addr.subdistrict ?? "";
   const city = addr.city ?? addr.municipality ?? addr.town ?? addr.county ?? "";
@@ -130,6 +131,79 @@ export function formatIndonesianAddress(payload: NominatimResponse): string {
   return payload.display_name ? trimToMax(payload.display_name) : "";
 }
 
+export interface PhotonProperties {
+  name?: string;
+  street?: string;
+  housenumber?: string;
+  locality?: string;
+  district?: string;
+  city?: string;
+  county?: string;
+  postcode?: string;
+}
+
+interface PhotonResponse {
+  features?: { properties?: PhotonProperties }[];
+}
+
+export function formatPhotonAddress(props?: PhotonProperties): string {
+  if (!props) return "";
+  const streetBase = props.street ?? props.name ?? "";
+  const street =
+    streetBase && props.housenumber ? `${streetBase} No. ${props.housenumber}` : streetBase;
+  const seen = new Set<string>();
+  const parts: string[] = [];
+  for (const raw of [
+    street,
+    props.locality ?? "",
+    props.district ?? "",
+    props.city ?? props.county ?? "",
+    props.postcode ?? "",
+  ]) {
+    const clean = raw.trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    parts.push(clean);
+  }
+  return parts.length > 0 ? trimToMax(parts.join(", ")) : "";
+}
+
+async function reverseGeocodePhoton(
+  lat: number,
+  lng: number,
+  fetchFn: typeof fetch = fetch,
+): Promise<GeocodeResult> {
+  const url = new URL("https://photon.komoot.io/reverse");
+  url.searchParams.set("lat", lat.toFixed(6));
+  url.searchParams.set("lon", lng.toFixed(6));
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
+  try {
+    const res = await fetchFn(url.toString(), {
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    if (!res.ok) return { address: "", city: "" };
+    const payload = (await res.json()) as PhotonResponse;
+    const props = payload.features?.[0]?.properties;
+    return {
+      address: formatPhotonAddress(props),
+      city: matchJabodetabekCity({
+        city: props?.city,
+        county: props?.county,
+        city_district: props?.district,
+      }),
+    };
+  } catch {
+    return { address: "", city: "" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function reverseGeocodeNominatim(
   lat: number,
   lng: number,
@@ -143,7 +217,7 @@ export async function reverseGeocodeNominatim(
   url.searchParams.set("addressdetails", "1");
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4500);
+  const timer = setTimeout(() => controller.abort(), 4000);
   try {
     const res = await fetchFn(url.toString(), {
       headers: {
@@ -152,17 +226,20 @@ export async function reverseGeocodeNominatim(
       },
       signal: controller.signal,
     });
-    if (!res.ok) {
-      return { address: "", city: "" };
+    if (res.ok) {
+      const payload = (await res.json()) as NominatimResponse;
+      const address = formatIndonesianAddress(payload);
+      if (address) {
+        return {
+          address,
+          city: matchJabodetabekCity(payload.address),
+        };
+      }
     }
-    const payload = (await res.json()) as NominatimResponse;
-    return {
-      address: formatIndonesianAddress(payload),
-      city: matchJabodetabekCity(payload.address),
-    };
   } catch {
-    return { address: "", city: "" };
+    /* lanjut ke cadangan Photon */
   } finally {
     clearTimeout(timer);
   }
+  return reverseGeocodePhoton(lat, lng, fetchFn);
 }
