@@ -35,6 +35,7 @@
 	let loading = $state(false);
 	let pinSet = $state(false);
 	let mapMessage = $state('');
+	let locating = $state(false);
 	let geocoding = $state(false);
 	let autoFilledAddress = $state(false);
 	let autoFilledCity = $state(false);
@@ -403,21 +404,44 @@
 
 			const locateButton = document.getElementById('tombol-lokasi');
 			const onLocate = (): void => {
-				mapMessage = 'Mencari lokasi Anda…';
+				if (locating) return;
+				if (!('geolocation' in navigator)) {
+					mapMessage =
+						'Peramban tidak mendukung lokasi otomatis. Ketuk peta untuk memasang pin secara manual.';
+					return;
+				}
+				locating = true;
+				mapMessage = '';
 				navigator.geolocation.getCurrentPosition(
 					(position) => {
+						locating = false;
 						placePin(position.coords.latitude, position.coords.longitude, true);
-						map.setView([position.coords.latitude, position.coords.longitude], 14);
+						map.setView([position.coords.latitude, position.coords.longitude], 15);
 					},
-					() => {
-						mapMessage =
-							'Lokasi tidak bisa dibaca. Ketuk peta untuk memasang pin secara manual.';
+					(err) => {
+						locating = false;
+						if (err.code === err.PERMISSION_DENIED) {
+							mapMessage =
+								'Izin lokasi ditolak peramban. Izinkan akses lokasi atau ketuk peta secara manual.';
+						} else if (err.code === err.TIMEOUT) {
+							mapMessage =
+								'Waktu tunggu lokasi habis. Ketuk peta untuk memasang pin secara manual.';
+						} else {
+							mapMessage =
+								'Lokasi tidak bisa dibaca. Ketuk peta untuk memasang pin secara manual.';
+						}
+					},
+					{
+						enableHighAccuracy: false,
+						timeout: 8000,
+						maximumAge: 60_000
 					}
 				);
 			};
 			locateButton?.addEventListener('click', onLocate);
 
 			cleanup = () => {
+				locating = false;
 				clearTimeout(sizeTimer);
 				resizeObserver.disconnect();
 				geocodeAbort?.abort();
@@ -532,38 +556,40 @@
 				</h2>
 				<div id="kontak-body" class="acc-body" hidden={!kontakOpen}>
 				<div class="field">
-					<label for="customerName">Nama <span class="required-mark">*</span></label>
+					<label class="sr-only" for="customerName">Nama</label>
 					<input
 						id="customerName"
 						name="customerName"
 						type="text"
 						autocomplete="name"
+						placeholder="Nama *"
 						required
 						minlength="2"
 						bind:value={nameValue}
 					/>
 				</div>
 				<div class="field">
-					<label for="customerPhone">Nomor WhatsApp <span class="required-mark">*</span></label>
+					<label class="sr-only" for="customerPhone">Nomor WhatsApp</label>
 					<input
 						id="customerPhone"
 						name="customerPhone"
 						type="tel"
 						inputmode="tel"
 						autocomplete="tel"
-						placeholder="08xxxxxxxxxx"
+						placeholder="Nomor WhatsApp (08xxxxxxxxxx) *"
 						required
 						bind:value={phoneValue}
 					/>
 				</div>
 				<div class="field">
-					<label for="email">Email <span class="required-mark">*</span></label>
-										<input
+					<label class="sr-only" for="email">Email</label>
+					<input
 						id="email"
 						name="email"
 						type="email"
 						inputmode="email"
 						autocomplete="email"
+						placeholder="Email *"
 						required
 						bind:value={emailValue}
 					/>
@@ -597,9 +623,13 @@
 				{#if lokasiOpen}
 					<div class="map-block">
 						<div id="peta-checkout" class="map" role="application" aria-label="Peta lokasi pengiriman" use:mapSetup></div>
-						<button type="button" id="tombol-lokasi" class="btn btn-secondary">Gunakan lokasi saya</button>
+						<button type="button" id="tombol-lokasi" class="btn btn-secondary" disabled={locating}>
+							{locating ? 'Mencari lokasi Anda…' : 'Gunakan lokasi saya'}
+						</button>
 						{#if mapMessage}
 							<p class="error-text" role="status">{mapMessage}</p>
+						{:else if locating}
+							<p class="hint" role="status">Membaca posisi perangkat…</p>
 						{:else if geocoding}
 							<p class="hint" role="status">Mengambil alamat dari titik pin…</p>
 						{:else if pinSet}
@@ -611,20 +641,27 @@
 				{/if}
 				{#if pinSet}
 					<div class="field">
-						<label for="address">Alamat <span class="required-mark">*</span></label>
+						<label class="sr-only" for="address">Alamat</label>
 						<textarea
 							id="address"
 							name="address"
+							placeholder="Alamat lengkap (lengkapi nomor rumah / blok) *"
 							required
 							minlength="5"
 							autocomplete="street-address"
 							bind:value={addressValue}
 						></textarea>
-						<p class="hint">Terisi otomatis dari titik pin; lengkapi nomor rumah atau blok bila perlu.</p>
 					</div>
 					<div class="field">
-						<label for="note">Patokan atau catatan (opsional)</label>
-						<input id="note" name="note" type="text" maxlength="500" bind:value={noteValue} />
+						<label class="sr-only" for="note">Patokan atau catatan (opsional)</label>
+						<input
+							id="note"
+							name="note"
+							type="text"
+							placeholder="Patokan atau catatan (opsional)"
+							maxlength="500"
+							bind:value={noteValue}
+						/>
 					</div>
 				{/if}
 				</div>
@@ -731,7 +768,7 @@
 	.map-block {
 		display: grid;
 		gap: 0.625rem;
-		margin-bottom: 1rem;
+		margin-bottom: 0;
 	}
 
 	/* isolation: z-index internal peta Leaflet tidak boleh menutupi tombol di atasnya. */
@@ -869,7 +906,29 @@
 	}
 
 	.acc-body {
+		display: grid;
+		gap: 0.625rem;
 		padding-top: 0.25rem;
+	}
+
+	.acc-body[hidden] {
+		display: none;
+	}
+
+	.acc-body .field {
+		margin-bottom: 0;
+	}
+
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+		border: 0;
 	}
 
 	.summary-list {
