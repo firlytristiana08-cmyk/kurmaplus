@@ -35,6 +35,11 @@
 	let loading = $state(false);
 	let pinSet = $state(false);
 	let mapMessage = $state('');
+	let geocoding = $state(false);
+	let autoFilledAddress = $state(false);
+	let autoFilledCity = $state(false);
+	let geocodeSeq = 0;
+	let geocodeAbort: AbortController | null = null;
 	let formNotice = $state('');
 	let justSubmitted = $state(false);
 	// Kategori form (dropdown): kontak dibuka otomatis bila belum lengkap.
@@ -239,8 +244,44 @@
 
 	function onInputCapture(event: Event): void {
 		clearInvalid(event);
+		if (event.target instanceof HTMLElement) {
+			if (event.target.id === 'address') autoFilledAddress = false;
+			if (event.target.id === 'city') autoFilledCity = false;
+		}
 		formNotice = '';
 		saveDraft();
+	}
+
+	async function reverseGeocode(lat: number, lng: number): Promise<void> {
+		geocodeAbort?.abort();
+		const controller = new AbortController();
+		geocodeAbort = controller;
+		const seq = ++geocodeSeq;
+		geocoding = true;
+		try {
+			const res = await fetch(
+				`/api/geocode?lat=${encodeURIComponent(lat.toFixed(6))}&lng=${encodeURIComponent(lng.toFixed(6))}`,
+				{ signal: controller.signal }
+			);
+			if (!res.ok || seq !== geocodeSeq) return;
+			const payload = (await res.json()) as { address?: string; city?: string };
+			if (seq !== geocodeSeq) return;
+			if (payload.address && (addressValue.trim() === '' || autoFilledAddress)) {
+				addressValue = payload.address;
+				autoFilledAddress = true;
+			}
+			if (payload.city && data.cities.includes(payload.city) && (cityValue === '' || autoFilledCity)) {
+				cityValue = payload.city;
+				autoFilledCity = true;
+			}
+			saveDraft();
+		} catch {
+			/* abaikan jika dibatalkan atau jaringan offline */
+		} finally {
+			if (seq === geocodeSeq) {
+				geocoding = false;
+			}
+		}
 	}
 
 	function handleSubmit(event: SubmitEvent): void {
@@ -320,7 +361,7 @@
 
 			let marker: import('leaflet').Marker | null = null;
 
-			const placePin = (lat: number, lng: number): void => {
+			const placePin = (lat: number, lng: number, shouldGeocode = true): void => {
 				if (marker) {
 					marker.setLatLng([lat, lng]);
 				} else {
@@ -333,6 +374,7 @@
 							pinSet = true;
 							mapMessage = '';
 							saveDraft();
+							void reverseGeocode(position.lat, position.lng);
 						}
 					});
 				}
@@ -341,15 +383,18 @@
 				pinSet = true;
 				mapMessage = '';
 				saveDraft();
+				if (shouldGeocode) {
+					void reverseGeocode(lat, lng);
+				}
 			};
 
 			map.on('click', (event: import('leaflet').LeafletMouseEvent) => {
-				placePin(event.latlng.lat, event.latlng.lng);
+				placePin(event.latlng.lat, event.latlng.lng, true);
 			});
 
 			// Pin dari isian yang tersimpan (kembali dari riwayat/gagal submit).
 			if (pinSet && latValue && lngValue) {
-				placePin(Number(latValue), Number(lngValue));
+				placePin(Number(latValue), Number(lngValue), false);
 				map.setView([Number(latValue), Number(lngValue)], 14);
 			}
 
@@ -358,7 +403,7 @@
 				mapMessage = 'Mencari lokasi Anda…';
 				navigator.geolocation.getCurrentPosition(
 					(position) => {
-						placePin(position.coords.latitude, position.coords.longitude);
+						placePin(position.coords.latitude, position.coords.longitude, true);
 						map.setView([position.coords.latitude, position.coords.longitude], 14);
 					},
 					() => {
@@ -370,6 +415,7 @@
 			locateButton?.addEventListener('click', onLocate);
 
 			cleanup = () => {
+				geocodeAbort?.abort();
 				locateButton?.removeEventListener('click', onLocate);
 				map.remove();
 			};
@@ -544,6 +590,19 @@
 				</button>
 				</h2>
 				<div id="lokasi-body" class="acc-body" hidden={!lokasiOpen}>
+				<div class="map-block">
+					<div id="peta-checkout" class="map" role="application" aria-label="Peta lokasi pengiriman" use:mapSetup></div>
+					<button type="button" id="tombol-lokasi" class="btn btn-secondary">Gunakan lokasi saya</button>
+					{#if mapMessage}
+						<p class="error-text" role="status">{mapMessage}</p>
+					{:else if geocoding}
+						<p class="hint" role="status">Mengambil alamat dari titik pin…</p>
+					{:else if pinSet}
+						<p class="hint">Titik tujuan terpasang: {latValue}, {lngValue}.</p>
+					{:else}
+						<p class="hint">Ketuk peta atau pakai tombol Lokasi saya untuk memasang titik tujuan kurir.</p>
+					{/if}
+				</div>
 				<div class="field">
 					<label for="address">Alamat <span class="required-mark">*</span></label>
 					<textarea
@@ -554,6 +613,7 @@
 						autocomplete="street-address"
 						bind:value={addressValue}
 					></textarea>
+					<p class="hint">Terisi otomatis dari titik pin; lengkapi nomor rumah atau blok bila perlu.</p>
 				</div>
 				<div class="field">
 					<label for="city">Kota atau kabupaten <span class="required-mark">*</span></label>
@@ -567,18 +627,6 @@
 				<div class="field">
 					<label for="note">Patokan atau catatan (opsional)</label>
 					<input id="note" name="note" type="text" maxlength="500" bind:value={noteValue} />
-				</div>
-
-				<div class="map-block">
-					<div id="peta-checkout" class="map" role="application" aria-label="Peta lokasi pengiriman" use:mapSetup></div>
-					<button type="button" id="tombol-lokasi" class="btn btn-secondary">Gunakan lokasi saya</button>
-					{#if mapMessage}
-						<p class="error-text" role="status">{mapMessage}</p>
-					{:else if pinSet}
-						<p class="hint">Titik tujuan terpasang: {latValue}, {lngValue}.</p>
-					{:else}
-						<p class="hint">Ketuk peta atau pakai tombol Lokasi saya untuk memasang titik tujuan kurir.</p>
-					{/if}
 				</div>
 				</div>
 			</section>
