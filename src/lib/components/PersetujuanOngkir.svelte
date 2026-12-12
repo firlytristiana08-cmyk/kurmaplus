@@ -63,7 +63,7 @@
 			<img
 				class="modal-gambar"
 				src="/images/kurir-ongkir.webp"
-				alt="Kurir pengiriman membawa box pesanan"
+				alt="Ilustrasi kurir mengantar pesanan kurma di jalanan Jakarta"
 				width="440"
 				height="248"
 				decoding="async"
@@ -73,7 +73,7 @@
 
 			<div id="persetujuan-ongkir-isi" class="modal-isi">
 				<p>
-					Untuk pengiriman <strong>Grab atau Gojek</strong>, ongkir <strong>tidak termasuk</strong> total
+					Untuk pengiriman <strong>Grab atau Gojek</strong> (maupun COD), ongkir <strong>tidak termasuk</strong> total
 					di halaman bayar.
 				</p>
 				<p>
@@ -115,15 +115,15 @@
 		gap: 0.875rem;
 	}
 
-	/* GIF kurir. Latarnya putih, jadi sudutnya dibuat membulat agar tidak
-	   tampak seperti kotak putih menempel di kartu krem. */
+	/* Animasi kurir bergaya ilustrasi halaman utama KURMAPLUS. */
 	.modal-gambar {
 		width: 100%;
 		height: auto;
 		aspect-ratio: 440 / 248;
 		object-fit: cover;
 		border-radius: var(--radius-s);
-		background: #fff;
+		border: 1px solid var(--sand);
+		background: var(--sand);
 	}
 
 	.modal-kotak h2 {
