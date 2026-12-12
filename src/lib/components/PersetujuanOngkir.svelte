@@ -62,7 +62,7 @@
 		>
 			<img
 				class="modal-gambar"
-				src="/images/kurir-ongkir.webp"
+				src="/images/kurir-ongkir.webp?v=2"
 				alt="Ilustrasi kurir mengantar pesanan kurma di jalanan Jakarta"
 				width="440"
 				height="248"

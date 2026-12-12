@@ -88,7 +88,7 @@ describe("dialog persetujuan ongkir", () => {
   });
 
   it("memakai gambar kurir yang benar-benar ada di static/", () => {
-    const src = /src="(\/images\/[^"]+)"/.exec(SUMBER)?.[1];
+    const src = /src="(\/images\/[^"?]+)/.exec(SUMBER)?.[1];
     expect(src).toBe("/images/kurir-ongkir.webp");
     const berkas = readFileSync(`static${src}`);
     // WebP animasi diawali "RIFF" dan bertanda "WEBP".

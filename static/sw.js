@@ -3,7 +3,7 @@
 // jaringan-dulu agar pembaruan tidak tersembunyi cache; gambar/font
 // cache-dulu karena berkas hasil build bersifat kekal.
 
-const CACHE_NAME = 'kurmaplus-portal-v12';
+const CACHE_NAME = 'kurmaplus-portal-v13';
 
 const PRECACHE = ['./', './offline.html', './katalog', './info', './manifest.webmanifest'];
 
