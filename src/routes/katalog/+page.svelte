@@ -95,7 +95,7 @@
 							</div>
 							<h2>Pesanan pertamamu jadi lebih hemat</h2>
 							<p>
-								Potongan s.d. <strong>{formatRupiah(data.promo.maxDiscountIdr)}</strong> · Verifikasi OTP email
+								Potongan s.d. <strong>{formatRupiah(data.promo.maxDiscountIdr)}</strong>
 							</p>
 						</div>
 					</a>
