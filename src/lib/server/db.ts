@@ -822,8 +822,21 @@ const ACTIVE_PROMO_STATUSES = "('pending_payment', 'paid', 'packed', 'shipped', 
 
 async function checkEligibilityWithDb(
   reader: Pick<Db, "get">,
-  params: { phone?: string | null; deviceId?: string | null; clientIp?: string | null; now: Date },
+  params: {
+    email?: string | null;
+    phone?: string | null;
+    deviceId?: string | null;
+    clientIp?: string | null;
+    now: Date;
+  },
 ): Promise<PromoEligibilityResult> {
+  if (params.email) {
+    const usedEmail = await reader.get<{ ok: number }>(
+      `SELECT 1 AS ok FROM orders WHERE LOWER(email) = LOWER(?) AND status IN ${ACTIVE_PROMO_STATUSES} LIMIT 1`,
+      [params.email.trim()],
+    );
+    if (usedEmail) return { eligible: false, reason: "email" };
+  }
   if (params.phone) {
     const usedPhone = await reader.get<{ ok: number }>(
       `SELECT 1 AS ok FROM orders WHERE customer_phone = ? AND status IN ${ACTIVE_PROMO_STATUSES} LIMIT 1`,
@@ -852,6 +865,7 @@ async function checkEligibilityWithDb(
 }
 
 export async function checkFirstOrderEligibility(params: {
+  email?: string | null;
   phone?: string | null;
   deviceId?: string | null;
   clientIp?: string | null;
@@ -917,7 +931,8 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
       let promoLabel: string | null = null;
       if (input.promoConfig?.enabled) {
         const eligibility = await checkEligibilityWithDb(tx, {
-          phone: input.customerPhone,
+          email: input.email ?? null,
+          phone: input.customerPhone || null,
           deviceId: input.deviceId ?? null,
           clientIp: input.clientIp ?? null,
           now: input.now,
@@ -1083,6 +1098,40 @@ export interface VerifiedCustomerProfile {
   lat: number;
   lng: number;
   note: string;
+}
+
+export async function getLatestCustomerProfileByEmail(
+  email: string,
+): Promise<VerifiedCustomerProfile | null> {
+  const db = await getDb();
+  const row = await db.get<{
+    customer_name: string;
+    customer_phone: string;
+    email: string | null;
+    address: string;
+    city: string;
+    lat: number;
+    lng: number;
+    note: string | null;
+  }>(
+    `SELECT customer_name, customer_phone, email, address, city, lat, lng, note
+     FROM orders
+     WHERE LOWER(email) = LOWER(?)
+     ORDER BY created_at DESC
+     LIMIT 1`,
+    [email.trim()],
+  );
+  if (!row) return null;
+  return {
+    customerName: row.customer_name,
+    customerPhone: row.customer_phone,
+    email: row.email ?? email.trim().toLowerCase(),
+    address: row.address,
+    city: row.city,
+    lat: row.lat,
+    lng: row.lng,
+    note: row.note ?? "",
+  };
 }
 
 export async function getLatestCustomerProfileByPhone(

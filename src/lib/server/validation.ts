@@ -30,7 +30,7 @@ export const checkoutSchema = v.object({
     v.minLength(2, "Nama minimal 2 karakter."),
     v.maxLength(80, "Nama maksimal 80 karakter."),
   ),
-  customerPhone: v.pipe(v.string(), v.trim(), v.minLength(8, "Nomor WhatsApp wajib diisi.")),
+  customerPhone: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(30)), ""),
   email: v.pipe(
     v.string("Email wajib diisi."),
     v.trim(),

@@ -42,20 +42,14 @@ function normalizeBaseUrl(rawBaseUrl: string): string {
   return rawBaseUrl.replace(/\/+$/, "");
 }
 
-function phoneTail4(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
-  return digits.slice(-4);
-}
-
 /** Menyusun isi email HTML + teks biasa untuk konfirmasi pesanan lunas. */
 export function buildOrderPaidEmail(
   order: OrderDetail,
   options: Pick<SendCustomerEmailOptions, "baseUrl" | "shopWhatsapp">,
 ): CustomerEmailContent {
   const baseUrl = normalizeBaseUrl(options.baseUrl);
-  const trackUrl = `${baseUrl}/lacak`;
+  const trackUrl = `${baseUrl}/lacak?kode=${encodeURIComponent(order.code)}`;
   const orderUrl = `${baseUrl}/pesanan/${encodeURIComponent(order.code)}`;
-  const tail4 = phoneTail4(order.customerPhone);
   const deliveryLabel = formatDateId(order.deliveryDate);
   const totalLabel = formatRupiah(order.totalIdr);
   const whatsappClean = (options.shopWhatsapp ?? "").trim();
@@ -73,11 +67,10 @@ export function buildOrderPaidEmail(
     "",
     "=== DATA UNTUK CEK / LACAK PESANAN ===",
     `No. Invoice / Kode Pesanan : ${order.code}`,
-    `Nomor WhatsApp             : ${order.customerPhone}${tail4 ? ` (4 digit terakhir: ${tail4})` : ""}`,
     `Halaman Lacak Pesanan      : ${trackUrl}`,
     `Lihat Pesanan Langsung     : ${orderUrl}`,
     "",
-    "Salin No. Invoice dan isi nomor WhatsApp di atas pada halaman Lacak Pesanan kapan saja untuk memantau status pengemasan dan pengiriman.",
+    "Klik tautan Lacak Pesanan atau masukkan No. Invoice / Kode Pesanan di atas pada halaman Lacak Pesanan kapan saja untuk memantau status pengemasan dan pengiriman.",
     "",
     "=== RINGKASAN PESANAN ===",
     textItems,
@@ -123,11 +116,7 @@ export function buildOrderPaidEmail(
 
       <div style="background:#f4ede0;border:1px solid #e7dac3;border-radius:12px;padding:16px;margin-bottom:20px;">
         <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:#63574f;margin-bottom:4px;">No. Invoice / Kode Pesanan (salin kode ini)</div>
-        <div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:22px;font-weight:700;letter-spacing:0.1em;color:#241710;margin-bottom:14px;">${escapeHtml(order.code)}</div>
-
-        <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:#63574f;margin-bottom:4px;">Nomor WhatsApp untuk Cek Pesanan</div>
-        <div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:16px;font-weight:600;color:#241710;">${escapeHtml(order.customerPhone)}</div>
-        ${tail4 ? `<div style="font-size:13px;color:#63574f;margin-top:2px;">atau masukkan 4 digit terakhir: <strong>${escapeHtml(tail4)}</strong></div>` : ""}
+        <div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:22px;font-weight:700;letter-spacing:0.1em;color:#241710;">${escapeHtml(order.code)}</div>
 
         <div style="margin-top:16px;">
           <a href="${escapeHtml(trackUrl)}" style="display:inline-block;background:#ab3710;color:#fffdf8;text-decoration:none;font-weight:700;font-size:14px;padding:10px 18px;border-radius:12px;margin-right:8px;margin-bottom:8px;">Cek / Lacak Pesanan</a>

@@ -1,19 +1,19 @@
 import { json } from "@sveltejs/kit";
 import {
-  generatePreviewOtpCode,
-  hashPreviewOtp,
-  loadFazpassConfig,
-  OTP_CHALLENGE_COOKIE,
-  OTP_CHALLENGE_MAX_AGE_SECONDS,
+  EMAIL_OTP_CHALLENGE_COOKIE,
+  EMAIL_OTP_CHALLENGE_MAX_AGE_SECONDS,
+  generateOtpCode,
+  hashEmailOtp,
+  normalizeEmail,
   otpSigningSecret,
-  requestFazpassOtp,
+  resendApiKey,
+  sendEmailOtp,
   signToken,
-} from "#lib/server/fazpass";
+} from "#lib/server/email-otp";
 import { sudahPenuh } from "#lib/server/rate-limit";
-import { normalizePhone } from "#lib/server/validation";
 import type { RequestHandler } from "./$types";
 
-const OTP_PHONE_LIMIT = 5;
+const OTP_EMAIL_LIMIT = 5;
 const OTP_IP_LIMIT = 10;
 const OTP_COOLDOWN_MS = 60 * 1000;
 const OTP_WINDOW_MS = 15 * 60 * 1000;
@@ -27,25 +27,22 @@ function clientIpFrom(request: Request): string {
 }
 
 export const POST: RequestHandler = async ({ request, cookies, url }) => {
-  let body: { phone?: unknown } | null = null;
+  let body: { email?: unknown } | null = null;
   try {
-    body = (await request.json()) as { phone?: unknown };
+    body = (await request.json()) as { email?: unknown };
   } catch {
     return json({ ok: false, message: "Permintaan tidak valid." }, { status: 400 });
   }
-  const phone = normalizePhone(String(body?.phone ?? ""));
-  if (!phone) {
-    return json(
-      { ok: false, message: "Nomor WhatsApp tidak sah. Gunakan format 08… atau +62…" },
-      { status: 400 },
-    );
+  const email = normalizeEmail(String(body?.email ?? ""));
+  if (!email) {
+    return json({ ok: false, message: "Format email belum benar." }, { status: 400 });
   }
 
   const now = new Date();
   const ip = clientIpFrom(request);
   if (
-    sudahPenuh(`otp-cooldown:${phone}`, now, { maks: 1, jendelaMs: OTP_COOLDOWN_MS }) ||
-    sudahPenuh(`otp-phone:${phone}`, now, { maks: OTP_PHONE_LIMIT, jendelaMs: OTP_WINDOW_MS }) ||
+    sudahPenuh(`otp-cooldown:${email}`, now, { maks: 1, jendelaMs: OTP_COOLDOWN_MS }) ||
+    sudahPenuh(`otp-email:${email}`, now, { maks: OTP_EMAIL_LIMIT, jendelaMs: OTP_WINDOW_MS }) ||
     sudahPenuh(`otp-ip:${ip}`, now, { maks: OTP_IP_LIMIT, jendelaMs: OTP_WINDOW_MS })
   ) {
     return json(
@@ -55,42 +52,43 @@ export const POST: RequestHandler = async ({ request, cookies, url }) => {
   }
 
   const secret = otpSigningSecret(process.env);
-  const config = loadFazpassConfig(process.env);
-  const exp = now.getTime() + OTP_CHALLENGE_MAX_AGE_SECONDS * 1000;
+  const otp = generateOtpCode();
+  const otpHash = await hashEmailOtp(otp, email, secret);
+  const exp = now.getTime() + EMAIL_OTP_CHALLENGE_MAX_AGE_SECONDS * 1000;
+  const token = await signToken({ email, otpHash, exp }, secret);
 
-  if (!config) {
-    const previewCode = generatePreviewOtpCode();
-    const previewHash = await hashPreviewOtp(previewCode, phone, secret);
-    const token = await signToken({ phone, otpId: "preview", previewHash, exp }, secret);
-    cookies.set(OTP_CHALLENGE_COOKIE, token, {
+  const apiKey = resendApiKey(process.env);
+  if (!apiKey) {
+    cookies.set(EMAIL_OTP_CHALLENGE_COOKIE, token, {
       path: "/",
       httpOnly: true,
       sameSite: "lax",
       secure: url.protocol === "https:",
-      maxAge: OTP_CHALLENGE_MAX_AGE_SECONDS,
+      maxAge: EMAIL_OTP_CHALLENGE_MAX_AGE_SECONDS,
     });
     return json(
-      { ok: true, phone, previewMode: true, previewCode },
+      { ok: true, email, previewMode: true, previewCode: otp },
       { headers: { "Cache-Control": "no-store" } },
     );
   }
 
-  try {
-    const { otpId } = await requestFazpassOtp(config, phone);
-    const token = await signToken({ phone, otpId, exp }, secret);
-    cookies.set(OTP_CHALLENGE_COOKIE, token, {
-      path: "/",
-      httpOnly: true,
-      sameSite: "lax",
-      secure: url.protocol === "https:",
-      maxAge: OTP_CHALLENGE_MAX_AGE_SECONDS,
-    });
+  const sent = await sendEmailOtp(email, otp, { apiKey });
+  if (!sent.sent) {
     return json(
-      { ok: true, phone, previewMode: false },
-      { headers: { "Cache-Control": "no-store" } },
+      { ok: false, message: sent.error || "Gagal mengirim email OTP. Coba lagi." },
+      { status: 502 },
     );
-  } catch (err) {
-    const detail = err instanceof Error ? err.message : "Gagal menghubungi layanan OTP.";
-    return json({ ok: false, message: detail }, { status: 502 });
   }
+
+  cookies.set(EMAIL_OTP_CHALLENGE_COOKIE, token, {
+    path: "/",
+    httpOnly: true,
+    sameSite: "lax",
+    secure: url.protocol === "https:",
+    maxAge: EMAIL_OTP_CHALLENGE_MAX_AGE_SECONDS,
+  });
+  return json(
+    { ok: true, email, previewMode: false },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 };

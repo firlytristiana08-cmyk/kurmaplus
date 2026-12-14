@@ -86,8 +86,8 @@
 		<div class="surface">
 			<h2 class="card-title">Promo pemesan pertama</h2>
 			<p class="muted">
-				Berlaku 1× per nomor WhatsApp, perangkat (cookie), dan batas IP 24 jam. Kosongkan atau isi
-				<code>0</code> pada batas maksimal bila promo belum ingin aktif.
+				Berlaku 1× per email (terverifikasi OTP), perangkat (cookie), dan batas IP 24 jam. Kosongkan
+				atau isi <code>0</code> pada batas maksimal bila promo belum ingin aktif.
 			</p>
 			<div class="field">
 				<label for="first_order_promo_enabled">Status promo</label>

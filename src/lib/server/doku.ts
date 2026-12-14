@@ -235,7 +235,7 @@ export async function createCheckoutPayment(
     },
     customer: {
       name: payload.customer.name,
-      phone: normalizeDokuPhone(payload.customer.phone),
+      ...(payload.customer.phone ? { phone: normalizeDokuPhone(payload.customer.phone) } : {}),
       ...(payload.customer.email ? { email: payload.customer.email } : {}),
       address: payload.customer.address,
       city: payload.customer.city,

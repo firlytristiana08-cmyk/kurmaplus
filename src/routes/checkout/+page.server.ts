@@ -6,7 +6,7 @@ import {
   checkFirstOrderEligibility,
   createOrder,
   expireStaleOrders,
-  getLatestCustomerProfileByPhone,
+  getLatestCustomerProfileByEmail,
   getSettings,
   listProducts,
   newCode,
@@ -16,12 +16,13 @@ import {
 } from "#lib/server/db";
 import { createCheckoutPayment, loadDokuConfig } from "#lib/server/doku";
 import {
-  loadFazpassConfig,
+  EMAIL_SESSION_COOKIE,
+  type EmailSessionPayload,
+  normalizeEmail,
   otpSigningSecret,
+  resendApiKey,
   verifyToken,
-  WA_SESSION_COOKIE,
-  type WaSessionPayload,
-} from "#lib/server/fazpass";
+} from "#lib/server/email-otp";
 import {
   boundsFromSettings,
   isInServiceArea,
@@ -46,7 +47,7 @@ export interface CheckoutPromoView {
   percent: number;
   maxDiscountIdr: number;
   eligible: boolean;
-  reason: "disabled" | "phone" | "device" | "ip" | null;
+  reason: "disabled" | "email" | "phone" | "device" | "ip" | null;
 }
 
 export interface BundlingPromoView {
@@ -67,7 +68,7 @@ export interface CheckoutData {
   directMode: boolean;
   promo: CheckoutPromoView;
   bundlingPromo: BundlingPromoView;
-  verifiedPhone: string | null;
+  verifiedEmail: string | null;
   verifiedProfile: VerifiedCustomerProfile | null;
   otpPreviewMode: boolean;
 }
@@ -104,19 +105,19 @@ export const load = async ({ url, cookies, request }): Promise<CheckoutData> => 
       maxAge: 60 * 60 * 24 * 365,
     });
   }
-  const waSession = await verifyToken<WaSessionPayload>(
-    cookies.get(WA_SESSION_COOKIE),
+  const emailSession = await verifyToken<EmailSessionPayload>(
+    cookies.get(EMAIL_SESSION_COOKIE),
     otpSigningSecret(process.env),
   );
-  const verifiedPhone = waSession?.phone ?? null;
-  const verifiedProfile = verifiedPhone
-    ? await getLatestCustomerProfileByPhone(verifiedPhone)
+  const verifiedEmail = emailSession?.email ?? null;
+  const verifiedProfile = verifiedEmail
+    ? await getLatestCustomerProfileByEmail(verifiedEmail)
     : null;
   const promoConfig = promoConfigFromSettings(settings);
   const bundlingPromo = bundlingConfigFromSettings(settings);
   const eligibility = promoConfig.enabled
     ? await checkFirstOrderEligibility({
-        phone: verifiedPhone,
+        email: verifiedEmail,
         deviceId,
         clientIp: clientIpFrom(request),
         now,
@@ -149,9 +150,9 @@ export const load = async ({ url, cookies, request }): Promise<CheckoutData> => 
       reason: eligibility.reason ?? null,
     },
     bundlingPromo,
-    verifiedPhone,
+    verifiedEmail,
     verifiedProfile,
-    otpPreviewMode: loadFazpassConfig(process.env) === null,
+    otpPreviewMode: resendApiKey(process.env) === "",
   };
 };
 
@@ -186,7 +187,7 @@ export const actions: Actions = {
 
     const parsed = v.safeParse(checkoutSchema, {
       customerName: form.get("customerName"),
-      customerPhone: form.get("customerPhone"),
+      customerPhone: form.get("customerPhone") ?? "",
       email: form.get("email"),
       address: form.get("address"),
       city: form.get("city"),
@@ -204,12 +205,15 @@ export const actions: Actions = {
       });
     }
 
-    const phone = normalizePhone(parsed.output.customerPhone);
-    if (!phone) {
+    const email = normalizeEmail(parsed.output.email);
+    if (!email) {
       return fail(400, {
-        message: "Nomor WhatsApp tidak sah. Gunakan format 08… atau +62…",
+        message: "Format email belum benar.",
       });
     }
+    const phone = parsed.output.customerPhone
+      ? (normalizePhone(parsed.output.customerPhone) ?? "")
+      : "";
     const resolvedCity =
       parsed.output.city && isServiceCity(parsed.output.city) ? parsed.output.city : "Jabodetabek";
 
@@ -264,14 +268,14 @@ export const actions: Actions = {
     const deviceId = cookies.get("kurma_device") ?? null;
     const applyVoucher = String(form.get("applyVoucher") ?? "").trim();
     if (applyVoucher === "first_order") {
-      const waSession = await verifyToken<WaSessionPayload>(
-        cookies.get(WA_SESSION_COOKIE),
+      const emailSession = await verifyToken<EmailSessionPayload>(
+        cookies.get(EMAIL_SESSION_COOKIE),
         otpSigningSecret(process.env),
       );
-      if (!waSession || waSession.phone !== phone) {
+      if (!emailSession || emailSession.email !== email) {
         return fail(400, {
           message:
-            "Verifikasi nomor WhatsApp dengan kode OTP terlebih dahulu untuk memakai Promo Pemesan Pertama.",
+            "Verifikasi email dengan kode OTP terlebih dahulu untuk memakai Promo Pemesan Pertama.",
         });
       }
     }
@@ -285,7 +289,7 @@ export const actions: Actions = {
       code,
       customerName: parsed.output.customerName,
       customerPhone: phone,
-      email: parsed.output.email,
+      email,
       address: parsed.output.address,
       city: resolvedCity,
       lat: parsed.output.lat,
@@ -336,7 +340,7 @@ export const actions: Actions = {
             customer: {
               name: parsed.output.customerName,
               phone,
-              email: parsed.output.email,
+              email,
               address: parsed.output.address,
               city: resolvedCity,
             },

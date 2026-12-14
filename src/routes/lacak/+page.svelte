@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import PageFooter from '#lib/components/PageFooter.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { clearInvalid, handleInvalid } from '#lib/validation';
@@ -6,28 +7,36 @@
 	let { form }: { form?: { message?: string } } = $props();
 
 	let codeValue = $state('');
-	let phoneValue = $state('');
 
 	// Pintasan data demo — hanya tampil di server dev (tidak ikut build produksi).
 	const DEMO_TRACKING = [
-		{ code: 'DEMO2233', tail: '7890' },
-		{ code: 'DEMO4455', tail: '5432' },
-		{ code: 'DEMO6677', tail: '9900' },
-		{ code: 'DEMO8822', tail: '7788' },
-		{ code: 'DEMO3344', tail: '2211' },
-		{ code: 'DEMO7788', tail: '4433' },
-		{ code: 'DEMO5599', tail: '3344' }
+		'DEMO2233',
+		'DEMO4455',
+		'DEMO6677',
+		'DEMO8822',
+		'DEMO3344',
+		'DEMO7788',
+		'DEMO5599'
 	];
 
-	function fillDemo(code: string, tail: string): void {
+	onMount(() => {
+		const params = new URLSearchParams(window.location.search);
+		const prefill = (params.get('kode') ?? params.get('code') ?? '')
+			.trim()
+			.toUpperCase()
+			.replace(/[^A-Z0-9]/g, '')
+			.slice(0, 8);
+		if (prefill) codeValue = prefill;
+	});
+
+	function fillDemo(code: string): void {
 		codeValue = code;
-		phoneValue = tail;
 	}
 </script>
 
 <svelte:head>
 	<title>Lacak pesanan — KURMAPLUS</title>
-	<meta name="description" content="Cek status pesanan dengan kode pesanan dan 4 digit terakhir WhatsApp." />
+	<meta name="description" content="Cek status pesanan dengan kode pesanan atau No. invoice Anda." />
 </svelte:head>
 
 <PageHeader />
@@ -35,8 +44,7 @@
 <main class="wrap">
 	<h1>Lacak pesanan</h1>
 	<p class="muted">
-		Masukkan kode pesanan (8 karakter) dan 4 digit terakhir nomor WhatsApp yang dipakai saat
-		checkout.
+		Masukkan kode pesanan / No. invoice (8 karakter) yang dikirim ke email Anda.
 	</p>
 
 	{#if form?.message}
@@ -45,7 +53,7 @@
 
 	<form method="POST" oninvalidcapture={handleInvalid} oninputcapture={clearInvalid}>
 		<div class="field">
-			<label for="code">Kode pesanan/No invoice <span class="required-mark">*</span></label>
+			<label for="code">Kode pesanan / No. invoice <span class="required-mark">*</span></label>
 			<input
 				id="code"
 				name="code"
@@ -64,24 +72,6 @@
 				}}
 			/>
 		</div>
-		<div class="field">
-			<label for="phoneTail">4 digit terakhir WhatsApp <span class="required-mark">*</span></label>
-			<input
-				id="phoneTail"
-				name="phoneTail"
-				type="text"
-				inputmode="numeric"
-				pattern={'[0-9]{4,15}'}
-				maxlength="15"
-				required
-				placeholder="mis. 7890"
-				data-validation-message="Isi 4 digit terakhir nomor WhatsApp (boleh nomor penuh — 4 digit terakhirnya otomatis dipakai)."
-				bind:value={phoneValue}
-				oninput={(event) => {
-					event.currentTarget.value = event.currentTarget.value.replace(/\D/g, '');
-				}}
-			/>
-		</div>
 		<button type="submit" class="btn">Lihat status pesanan</button>
 	</form>
 
@@ -89,9 +79,9 @@
 		<div class="demo-fill">
 			<p class="muted">Data demo — ketuk untuk mengisi otomatis:</p>
 			<div class="demo-chips">
-				{#each DEMO_TRACKING as demo (demo.code)}
-					<button type="button" class="demo-chip" onclick={() => fillDemo(demo.code, demo.tail)}>
-						{demo.code} · {demo.tail}
+				{#each DEMO_TRACKING as code (code)}
+					<button type="button" class="demo-chip" onclick={() => fillDemo(code)}>
+						{code}
 					</button>
 				{/each}
 			</div>
@@ -99,10 +89,23 @@
 	{/if}
 </main>
 
+<PageFooter />
+
 <style>
-	.demo-fill {
+	h1 {
+		font-size: 1.5rem;
+		margin-bottom: 0.375rem;
+	}
+
+	form {
 		margin-top: 1.5rem;
-		padding-top: 1rem;
+		display: grid;
+		gap: 1rem;
+	}
+
+	.demo-fill {
+		margin-top: 2rem;
+		padding-top: 1.25rem;
 		border-top: 1px dashed var(--sand);
 	}
 
@@ -114,21 +117,17 @@
 	}
 
 	.demo-chip {
-		min-height: 48px;
-		padding: 0 0.875rem;
-		border: 1.5px solid var(--sand);
+		padding: 0.375rem 0.625rem;
+		border: 1px solid var(--sand);
 		border-radius: var(--radius-s);
 		background: var(--card);
-		font-family: inherit;
-		font-size: 0.875rem;
-		font-weight: 700;
 		color: var(--ink);
+		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+		font-size: 0.8125rem;
 		cursor: pointer;
 	}
 
 	.demo-chip:hover {
-		border-color: var(--brick);
+		border-color: var(--ink);
 	}
 </style>
-
-<PageFooter />

@@ -1,23 +1,21 @@
 import { json } from "@sveltejs/kit";
 import {
   checkFirstOrderEligibility,
-  getLatestCustomerProfileByPhone,
+  getLatestCustomerProfileByEmail,
   getSettings,
 } from "#lib/server/db";
 import {
-  hashPreviewOtp,
-  loadFazpassConfig,
-  OTP_CHALLENGE_COOKIE,
-  type OtpChallengePayload,
+  EMAIL_OTP_CHALLENGE_COOKIE,
+  EMAIL_SESSION_COOKIE,
+  EMAIL_SESSION_MAX_AGE_SECONDS,
+  type EmailOtpChallengePayload,
+  hashEmailOtp,
+  normalizeEmail,
   otpSigningSecret,
   signToken,
-  verifyFazpassOtp,
   verifyToken,
-  WA_SESSION_COOKIE,
-  WA_SESSION_MAX_AGE_SECONDS,
-} from "#lib/server/fazpass";
+} from "#lib/server/email-otp";
 import { promoConfigFromSettings } from "#lib/server/promo";
-import { normalizePhone } from "#lib/server/validation";
 import type { RequestHandler } from "./$types";
 
 function clientIpFrom(request: Request): string {
@@ -29,71 +27,56 @@ function clientIpFrom(request: Request): string {
 }
 
 export const POST: RequestHandler = async ({ request, cookies, url }) => {
-  let body: { phone?: unknown; otp?: unknown } | null = null;
+  let body: { email?: unknown; otp?: unknown } | null = null;
   try {
-    body = (await request.json()) as { phone?: unknown; otp?: unknown };
+    body = (await request.json()) as { email?: unknown; otp?: unknown };
   } catch {
     return json({ ok: false, message: "Permintaan tidak valid." }, { status: 400 });
   }
-  const phone = normalizePhone(String(body?.phone ?? ""));
+  const email = normalizeEmail(String(body?.email ?? ""));
   const otp = String(body?.otp ?? "").replace(/[^\d]/g, "");
-  if (!phone || otp.length < 4 || otp.length > 8) {
-    return json(
-      { ok: false, message: "Masukkan kode OTP 4–8 digit dengan benar." },
-      { status: 400 },
-    );
+  if (!email || otp.length < 4 || otp.length > 8) {
+    return json({ ok: false, message: "Masukkan kode OTP 6 digit dengan benar." }, { status: 400 });
   }
 
   const secret = otpSigningSecret(process.env);
-  const challenge = await verifyToken<OtpChallengePayload>(
-    cookies.get(OTP_CHALLENGE_COOKIE),
+  const challenge = await verifyToken<EmailOtpChallengePayload>(
+    cookies.get(EMAIL_OTP_CHALLENGE_COOKIE),
     secret,
   );
-  if (!challenge || challenge.phone !== phone) {
+  if (!challenge || challenge.email !== email) {
     return json(
       { ok: false, message: "Sesi OTP sudah kedaluwarsa. Silakan minta kode baru." },
       { status: 400 },
     );
   }
 
-  const config = loadFazpassConfig(process.env);
-  if (!config || challenge.otpId === "preview") {
-    const expectedHash = challenge.previewHash ?? "";
-    const actualHash = await hashPreviewOtp(otp, phone, secret);
-    if (!expectedHash || actualHash !== expectedHash) {
-      return json({ ok: false, message: "Kode OTP tidak cocok." }, { status: 400 });
-    }
-  } else {
-    const result = await verifyFazpassOtp(config, challenge.otpId, otp);
-    if (!result.valid) {
-      return json(
-        { ok: false, message: result.message ?? "Kode OTP tidak cocok." },
-        { status: 400 },
-      );
-    }
+  const actualHash = await hashEmailOtp(otp, email, secret);
+  if (actualHash !== challenge.otpHash) {
+    return json({ ok: false, message: "Kode OTP tidak cocok." }, { status: 400 });
   }
 
-  cookies.delete(OTP_CHALLENGE_COOKIE, { path: "/" });
+  cookies.delete(EMAIL_OTP_CHALLENGE_COOKIE, { path: "/" });
   const sessionToken = await signToken(
-    { phone, exp: Date.now() + WA_SESSION_MAX_AGE_SECONDS * 1000 },
+    { email, exp: Date.now() + EMAIL_SESSION_MAX_AGE_SECONDS * 1000 },
     secret,
   );
-  cookies.set(WA_SESSION_COOKIE, sessionToken, {
+  cookies.set(EMAIL_SESSION_COOKIE, sessionToken, {
     path: "/",
     httpOnly: true,
     sameSite: "lax",
     secure: url.protocol === "https:",
-    maxAge: WA_SESSION_MAX_AGE_SECONDS,
+    maxAge: EMAIL_SESSION_MAX_AGE_SECONDS,
   });
 
   const [profile, settings] = await Promise.all([
-    getLatestCustomerProfileByPhone(phone),
+    getLatestCustomerProfileByEmail(email),
     getSettings(),
   ]);
   const promoConfig = promoConfigFromSettings(settings);
   const eligibility = promoConfig.enabled
     ? await checkFirstOrderEligibility({
-        phone,
+        email,
         deviceId: cookies.get("kurma_device") ?? null,
         clientIp: clientIpFrom(request),
       })
@@ -102,7 +85,7 @@ export const POST: RequestHandler = async ({ request, cookies, url }) => {
   return json(
     {
       ok: true,
-      phone,
+      email,
       profile,
       promoEligible: promoConfig.enabled && eligibility.eligible,
       promoReason: eligibility.reason ?? null,

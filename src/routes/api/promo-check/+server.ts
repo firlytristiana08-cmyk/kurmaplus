@@ -1,7 +1,7 @@
 import { json } from "@sveltejs/kit";
 import { checkFirstOrderEligibility, getSettings } from "#lib/server/db";
+import { normalizeEmail } from "#lib/server/email-otp";
 import { promoConfigFromSettings } from "#lib/server/promo";
-import { normalizePhone } from "#lib/server/validation";
 import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = async ({ url, cookies, request }) => {
@@ -10,15 +10,15 @@ export const GET: RequestHandler = async ({ url, cookies, request }) => {
   if (!config.enabled) {
     return json({ eligible: false, reason: "disabled" });
   }
-  const rawPhone = url.searchParams.get("phone") ?? "";
-  const phone = rawPhone.trim() ? normalizePhone(rawPhone) : null;
+  const rawEmail = url.searchParams.get("email") ?? "";
+  const email = rawEmail.trim() ? normalizeEmail(rawEmail) : null;
   const deviceId = cookies.get("kurma_device") ?? null;
   const clientIp =
     request.headers.get("cf-connecting-ip")?.trim() ||
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     "lokal";
 
-  const result = await checkFirstOrderEligibility({ phone, deviceId, clientIp });
+  const result = await checkFirstOrderEligibility({ email, deviceId, clientIp });
   return json(result, {
     headers: {
       "Cache-Control": "no-store",

@@ -30,7 +30,7 @@ function sampleOrder(overrides: Partial<OrderDetail> = {}): OrderDetail {
 }
 
 describe("buildOrderPaidEmail", () => {
-  it("memuat no. invoice, nomor WA beserta 4 digit terakhir, dan tautan lacak", () => {
+  it("memuat no. invoice dan tautan lacak pesanan", () => {
     const content = buildOrderPaidEmail(sampleOrder(), {
       baseUrl: "https://kurmaplus.com/",
       shopWhatsapp: "081199998888",
@@ -38,17 +38,13 @@ describe("buildOrderPaidEmail", () => {
 
     expect(content.subject).toContain("NGUE9SYN");
     expect(content.html).toContain("NGUE9SYN");
-    expect(content.html).toContain("081234567890");
-    expect(content.html).toContain("7890");
-    expect(content.html).toContain("https://kurmaplus.com/lacak");
+    expect(content.html).toContain("https://kurmaplus.com/lacak?kode=NGUE9SYN");
     expect(content.html).toContain("https://kurmaplus.com/pesanan/NGUE9SYN");
     expect(content.html).toContain("Kurma Ajwa 500g");
     expect(content.html).toContain("081199998888");
 
     expect(content.text).toContain("NGUE9SYN");
-    expect(content.text).toContain("081234567890");
-    expect(content.text).toContain("4 digit terakhir: 7890");
-    expect(content.text).toContain("https://kurmaplus.com/lacak");
+    expect(content.text).toContain("https://kurmaplus.com/lacak?kode=NGUE9SYN");
     expect(content.text).toContain("https://kurmaplus.com/pesanan/NGUE9SYN");
 
     const withPromo = buildOrderPaidEmail(
@@ -125,7 +121,7 @@ describe("sendCustomerPaidEmail", () => {
     expect(payload.reply_to).toBe("admin@kurmaplus.com");
     expect(payload.to).toEqual(["ahmad@example.com"]);
     expect(String(payload.subject)).toContain("NGUE9SYN");
-    expect(String(payload.html)).toContain("081234567890");
+    expect(String(payload.html)).toContain("NGUE9SYN");
     expect(String(payload.text)).toContain("NGUE9SYN");
   });
 

@@ -23,7 +23,6 @@
 	let { data, form }: { data: CheckoutData; form?: { message?: string; code?: string } } = $props();
 
 	let nameValue = $state('');
-	let phoneValue = $state('');
 	let emailValue = $state('');
 	let addressValue = $state('');
 	let cityValue = $state('');
@@ -109,9 +108,9 @@
 	});
 
 	const subtotal = $derived(rows.reduce((sum, row) => sum + row.priceIdr * row.qty, 0));
-	let phonePromoOverride = $state<{ eligible: boolean; reason: string | null } | null>(null);
+	let emailPromoOverride = $state<{ eligible: boolean; reason: string | null } | null>(null);
 	const promoActiveEligible = $derived(
-		phonePromoOverride ? phonePromoOverride.eligible : data.promo.eligible
+		emailPromoOverride ? emailPromoOverride.eligible : data.promo.eligible
 	);
 	let appliedVoucherId = $state('');
 	let voucherModalOpen = $state(false);
@@ -137,7 +136,7 @@
 				)
 			: 0
 	);
-	let verifiedPhone = $state<string | null>(untrack(() => data.verifiedPhone));
+	let verifiedEmail = $state<string | null>(untrack(() => data.verifiedEmail));
 	let otpStep = $state<'idle' | 'sent'>('idle');
 	let otpCode = $state('');
 	let otpSending = $state(false);
@@ -147,23 +146,16 @@
 	let otpPreviewCode = $state('');
 	let otpCooldown = $state(0);
 
-	function normalizeClientPhone(raw: string): string | null {
-		const digits = raw.replace(/[^\d]/g, '');
-		if (digits.startsWith('08') && digits.length >= 10 && digits.length <= 14) {
-			return `62${digits.slice(1)}`;
-		}
-		if (digits.startsWith('628') && digits.length >= 11 && digits.length <= 15) {
-			return digits;
-		}
-		if (digits.startsWith('8') && digits.length >= 9 && digits.length <= 13) {
-			return `62${digits}`;
-		}
-		return null;
+	const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+	function normalizeClientEmail(raw: string): string | null {
+		const clean = raw.trim().toLowerCase();
+		return clean && clean.length <= 100 && EMAIL_RE.test(clean) ? clean : null;
 	}
 
-	const normalizedTypedPhone = $derived(normalizeClientPhone(phoneValue));
-	const isPhoneVerified = $derived(
-		Boolean(verifiedPhone && normalizedTypedPhone && verifiedPhone === normalizedTypedPhone)
+	const normalizedTypedEmail = $derived(normalizeClientEmail(emailValue));
+	const isEmailVerified = $derived(
+		Boolean(verifiedEmail && normalizedTypedEmail && verifiedEmail === normalizedTypedEmail)
 	);
 
 	const distinctProductCount = $derived(new Set(rows.map((r) => r.productId)).size);
@@ -185,12 +177,12 @@
 	const allVouchers = $derived.by((): VoucherCard[] => {
 		const list: VoucherCard[] = [];
 		if (data.promo.enabled) {
-			const canClaimFirstOrder = promoActiveEligible && isPhoneVerified;
+			const canClaimFirstOrder = promoActiveEligible && isEmailVerified;
 			let reasonText = '';
 			if (!promoActiveEligible) {
-				reasonText = 'Sudah pernah dipakai di nomor WhatsApp atau perangkat ini.';
-			} else if (!isPhoneVerified) {
-				reasonText = 'Verifikasi nomor WhatsApp (OTP) di Langkah 1 untuk mengklaim voucher ini.';
+				reasonText = 'Sudah pernah dipakai di email atau perangkat ini.';
+			} else if (!isEmailVerified) {
+				reasonText = 'Verifikasi email (OTP) di Langkah 1 untuk mengklaim voucher ini.';
 			}
 			list.push({
 				id: 'first_order',
@@ -234,7 +226,7 @@
 	const totalPayable = $derived(Math.max(0, subtotal - discountIdr));
 
 	$effect(() => {
-		if (appliedVoucherId === 'first_order' && (!promoActiveEligible || !isPhoneVerified)) {
+		if (appliedVoucherId === 'first_order' && (!promoActiveEligible || !isEmailVerified)) {
 			appliedVoucherId = '';
 			saveDraft();
 		} else if (appliedVoucherId === 'bundling' && !bundlingEligible) {
@@ -258,10 +250,6 @@
 		let filled = false;
 		if (force || !nameValue.trim()) {
 			nameValue = profile.customerName;
-			filled = true;
-		}
-		if (force || !phoneValue.trim()) {
-			phoneValue = profile.customerPhone;
 			filled = true;
 		}
 		if ((force || !emailValue.trim()) && profile.email) {
@@ -288,8 +276,8 @@
 		return filled;
 	}
 
-	async function sendWhatsAppOtp(): Promise<void> {
-		if (!normalizedTypedPhone || otpSending || otpCooldown > 0) return;
+	async function sendEmailOtp(): Promise<void> {
+		if (!normalizedTypedEmail || otpSending || otpCooldown > 0) return;
 		otpSending = true;
 		otpError = '';
 		otpSuccess = '';
@@ -297,7 +285,7 @@
 			const res = await fetch('/api/otp/request', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ phone: phoneValue })
+				body: JSON.stringify({ email: emailValue })
 			});
 			const payload = (await res.json()) as {
 				ok?: boolean;
@@ -315,7 +303,7 @@
 			otpPreviewCode = payload.previewMode && payload.previewCode ? payload.previewCode : '';
 			otpSuccess = payload.previewMode
 				? 'Kode OTP pratinjau dibuat untuk pengujian lokal.'
-				: 'Kode OTP dikirim ke WhatsApp Anda.';
+				: 'Kode OTP dikirim ke email Anda. Periksa kotak masuk atau folder spam.';
 		} catch {
 			otpError = 'Gagal terhubung ke server OTP.';
 		} finally {
@@ -323,7 +311,7 @@
 		}
 	}
 
-	async function confirmWhatsAppOtp(): Promise<void> {
+	async function confirmEmailOtp(): Promise<void> {
 		const cleanOtp = otpCode.replace(/[^\d]/g, '');
 		if (cleanOtp.length < 4 || otpVerifying) return;
 		otpVerifying = true;
@@ -333,35 +321,35 @@
 			const res = await fetch('/api/otp/verify', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ phone: phoneValue, otp: cleanOtp })
+				body: JSON.stringify({ email: emailValue, otp: cleanOtp })
 			});
 			const payload = (await res.json()) as {
 				ok?: boolean;
-				phone?: string;
+				email?: string;
 				message?: string;
 				profile?: NonNullable<typeof data.verifiedProfile> | null;
 				promoEligible?: boolean;
 				promoReason?: string | null;
 			};
-			if (!res.ok || !payload.ok || !payload.phone) {
+			if (!res.ok || !payload.ok || !payload.email) {
 				otpError = payload.message || 'Kode OTP tidak cocok.';
 				return;
 			}
-			verifiedPhone = payload.phone;
+			verifiedEmail = payload.email;
 			otpStep = 'idle';
 			otpCode = '';
 			otpPreviewCode = '';
 			if (typeof payload.promoEligible === 'boolean') {
-				phonePromoOverride = {
+				emailPromoOverride = {
 					eligible: payload.promoEligible,
 					reason: payload.promoReason ?? null
 				};
 			}
 			if (payload.profile) {
 				applyCustomerProfile(payload.profile, true);
-				otpSuccess = 'WhatsApp terverifikasi — data pesanan terakhir otomatis diisi.';
+				otpSuccess = 'Email terverifikasi — data pesanan terakhir otomatis diisi.';
 			} else {
-				otpSuccess = 'Nomor WhatsApp berhasil diverifikasi.';
+				otpSuccess = 'Email berhasil diverifikasi.';
 			}
 		} catch {
 			otpError = 'Gagal memverifikasi kode OTP.';
@@ -370,9 +358,9 @@
 		}
 	}
 
-	async function resetVerifiedPhone(): Promise<void> {
+	async function resetVerifiedEmail(): Promise<void> {
 		await fetch('/api/otp/session', { method: 'DELETE' }).catch(() => {});
-		verifiedPhone = null;
+		verifiedEmail = null;
 		otpStep = 'idle';
 		otpCode = '';
 		otpError = '';
@@ -413,20 +401,20 @@
 
 	$effect(() => {
 		if (!data.promo.enabled) return;
-		const trimmed = phoneValue.trim();
-		if (trimmed.length < 8) {
-			phonePromoOverride = null;
+		const cleanEmail = normalizeClientEmail(emailValue);
+		if (!cleanEmail) {
+			emailPromoOverride = null;
 			return;
 		}
 		const controller = new AbortController();
 		const timer = setTimeout(async () => {
 			try {
-				const res = await fetch(`/api/promo-check?phone=${encodeURIComponent(trimmed)}`, {
+				const res = await fetch(`/api/promo-check?email=${encodeURIComponent(cleanEmail)}`, {
 					signal: controller.signal
 				});
 				if (!res.ok) return;
 				const payload = (await res.json()) as { eligible?: boolean; reason?: string };
-				phonePromoOverride = {
+				emailPromoOverride = {
 					eligible: Boolean(payload.eligible),
 					reason: payload.reason ?? null
 				};
@@ -441,12 +429,10 @@
 	});
 	const itemsJson = $derived(JSON.stringify(rows.map((row) => ({ productId: row.productId, qty: row.qty }))));
 
-	const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 	// Status kategori: terisi lengkap DAN formatnya benar (aturan server diikuti).
 	const kontakLengkap = $derived(
 		nameValue.trim().length >= 2 &&
 			nameValue.trim().length <= 80 &&
-			phoneValue.trim().length >= 8 &&
 			EMAIL_RE.test(emailValue.trim())
 	);
 	const lokasiLengkap = $derived(
@@ -458,7 +444,6 @@
 	// sukses dikirim, isian lama dibersihkan dan tidak dipulihkan lagi.
 	type CheckoutDraft = {
 		name: string;
-		phone: string;
 		email: string;
 		address: string;
 		city: string;
@@ -479,7 +464,6 @@
 	function draftOf(): CheckoutDraft {
 		return {
 			name: nameValue,
-			phone: phoneValue,
 			email: emailValue,
 			address: addressValue,
 			city: cityValue,
@@ -497,7 +481,6 @@
 	function applyDraft(draft: CheckoutDraft): boolean {
 		if (Date.now() - draft.savedAt > DRAFT_TTL_MS) return false;
 		nameValue = draft.name;
-		phoneValue = draft.phone;
 		emailValue = draft.email;
 		addressValue = draft.address;
 		cityValue = draft.city || '';
@@ -891,43 +874,30 @@
 				</h2>
 				<div id="kontak-body" class="acc-body" hidden={!kontakOpen}>
 				<div class="field">
-					<label class="sr-only" for="customerName">Nama</label>
+					<label class="sr-only" for="email">Email</label>
 					<input
-						id="customerName"
-						name="customerName"
-						type="text"
-						autocomplete="name"
-						placeholder="Nama *"
+						id="email"
+						name="email"
+						type="email"
+						inputmode="email"
+						autocomplete="email"
+						placeholder="Email *"
 						required
-						minlength="2"
-						bind:value={nameValue}
-					/>
-				</div>
-				<div class="field">
-					<label class="sr-only" for="customerPhone">Nomor WhatsApp</label>
-					<input
-						id="customerPhone"
-						name="customerPhone"
-						type="tel"
-						inputmode="tel"
-						autocomplete="tel"
-						placeholder="Nomor WhatsApp (08xxxxxxxxxx) *"
-						required
-						bind:value={phoneValue}
+						bind:value={emailValue}
 					/>
 				</div>
 				<div class="wa-otp-box">
-					{#if isPhoneVerified}
+					{#if isEmailVerified}
 						<div class="wa-otp-verified">
-							<span class="badge badge-ok">WhatsApp terverifikasi</span>
-							<button type="button" class="wa-otp-link" onclick={resetVerifiedPhone}>
-								Ganti nomor
+							<span class="badge badge-ok">Email terverifikasi</span>
+							<button type="button" class="wa-otp-link" onclick={resetVerifiedEmail}>
+								Ganti email
 							</button>
 						</div>
 					{:else if otpStep === 'sent'}
-						<p class="wa-otp-hint">Masukkan kode OTP dari WhatsApp Anda:</p>
+						<p class="wa-otp-hint">Masukkan kode OTP 6 digit dari email Anda:</p>
 						<div class="wa-otp-row">
-							<label class="sr-only" for="otpCodeInput">Kode OTP WhatsApp</label>
+							<label class="sr-only" for="otpCodeInput">Kode OTP Email</label>
 							<input
 								id="otpCodeInput"
 								type="text"
@@ -941,7 +911,7 @@
 								type="button"
 								class="btn-otp"
 								disabled={otpVerifying || otpCode.replace(/[^\d]/g, '').length < 4}
-								onclick={confirmWhatsAppOtp}
+								onclick={confirmEmailOtp}
 							>
 								{otpVerifying ? 'Cek…' : 'Verifikasi'}
 							</button>
@@ -951,7 +921,7 @@
 								type="button"
 								class="wa-otp-link"
 								disabled={otpSending || otpCooldown > 0}
-								onclick={sendWhatsAppOtp}
+								onclick={sendEmailOtp}
 							>
 								{otpCooldown > 0 ? `Kirim ulang (${otpCooldown}d)` : 'Kirim ulang OTP'}
 							</button>
@@ -962,13 +932,13 @@
 					{:else}
 						<div class="wa-otp-idle">
 							<span class="wa-otp-hint">
-								Verifikasi WhatsApp untuk isi otomatis data lama &amp; klaim promo pengguna pertama.
+								Verifikasi email untuk isi otomatis data lama &amp; klaim promo pengguna pertama.
 							</span>
 							<button
 								type="button"
 								class="btn-otp-outline"
-								disabled={!normalizedTypedPhone || otpSending}
-								onclick={sendWhatsAppOtp}
+								disabled={!normalizedTypedEmail || otpSending}
+								onclick={sendEmailOtp}
 							>
 								{otpSending ? 'Mengirim…' : 'Kirim OTP'}
 							</button>
@@ -981,16 +951,16 @@
 					{/if}
 				</div>
 				<div class="field">
-					<label class="sr-only" for="email">Email</label>
+					<label class="sr-only" for="customerName">Nama</label>
 					<input
-						id="email"
-						name="email"
-						type="email"
-						inputmode="email"
-						autocomplete="email"
-						placeholder="Email *"
+						id="customerName"
+						name="customerName"
+						type="text"
+						autocomplete="name"
+						placeholder="Nama *"
 						required
-						bind:value={emailValue}
+						minlength="2"
+						bind:value={nameValue}
 					/>
 				</div>
 				</div>

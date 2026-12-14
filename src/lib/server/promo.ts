@@ -15,7 +15,7 @@ export interface BundlingPromoConfig {
 
 export interface PromoEligibilityResult {
   eligible: boolean;
-  reason?: "disabled" | "phone" | "device" | "ip";
+  reason?: "disabled" | "email" | "phone" | "device" | "ip";
 }
 
 export interface BundlingEligibilityResult {
