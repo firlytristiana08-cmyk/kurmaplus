@@ -163,14 +163,15 @@ export async function askStoreAssistant(params: {
     };
   }
 
-  const model = (params.model ?? process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL).trim();
+  const primaryModel = (params.model ?? process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL).trim();
+  const modelsToTry =
+    primaryModel === "gemini-2.0-flash" ? [primaryModel] : [primaryModel, "gemini-2.0-flash"];
   const fetchFn = params.fetchFn ?? fetch;
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-  const res = await fetchFn(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
+  let lastError = "Gemini API gagal merespons.";
+  for (const model of modelsToTry) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const bodyObj: Record<string, unknown> = {
       systemInstruction: {
         parts: [{ text: buildStoreSystemPrompt(params.context) }],
       },
@@ -181,29 +182,44 @@ export async function askStoreAssistant(params: {
       generationConfig: {
         temperature: 0.4,
         maxOutputTokens: 450,
-        thinkingConfig: { thinkingBudget: 0 },
+        ...(model.includes("2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
-    }),
-    signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
-  });
+    };
 
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    console.error("[cs-ai] Gemini error:", res.status, errText);
-    throw new Error(`Gemini API gagal merespons (${res.status}).`);
+    const res = await fetchFn(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(bodyObj),
+      signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+    });
+
+    if (!res.ok) {
+      const errJson = (await res.json().catch(() => null)) as {
+        error?: { status?: string; message?: string };
+      } | null;
+      const code = errJson?.error?.status ?? String(res.status);
+      lastError = `Gemini ${res.status} (${code})`;
+      console.error("[cs-ai]", model, lastError, errJson?.error?.message ?? "");
+      if (res.status === 404 || res.status === 429 || res.status === 503) {
+        continue;
+      }
+      throw new Error(lastError);
+    }
+
+    const data = (await res.json()) as {
+      candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[];
+    };
+    const parts = data.candidates?.[0]?.content?.parts ?? [];
+    const reply = parts
+      .filter((p) => !p.thought)
+      .map((p) => p.text ?? "")
+      .join("")
+      .trim();
+    if (reply) {
+      return { reply, previewMode: false };
+    }
+    lastError = `Gemini ${model} mengembalikan respons kosong`;
   }
 
-  const data = (await res.json()) as {
-    candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[];
-  };
-  const parts = data.candidates?.[0]?.content?.parts ?? [];
-  const reply = parts
-    .filter((p) => !p.thought)
-    .map((p) => p.text ?? "")
-    .join("")
-    .trim();
-  if (!reply) {
-    throw new Error("Respons asisten kosong.");
-  }
-  return { reply, previewMode: false };
+  throw new Error(lastError);
 }

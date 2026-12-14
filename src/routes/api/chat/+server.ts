@@ -89,11 +89,12 @@ export const POST: RequestHandler = async ({ request }) => {
       { ok: true, reply: result.reply, previewMode: result.previewMode },
       { headers: { "Cache-Control": "no-store" } },
     );
-  } catch {
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : "";
     return json(
       {
         ok: false,
-        message: "Asisten sedang sibuk sebentar. Coba kirim ulang atau hubungi WhatsApp toko ya.",
+        message: `Asisten sedang sibuk sebentar. Coba kirim ulang atau hubungi WhatsApp toko ya.${detail ? ` [${detail}]` : ""}`,
       },
       { status: 502 },
     );
