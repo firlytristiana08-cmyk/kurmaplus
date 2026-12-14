@@ -129,17 +129,13 @@ export function generateOtpCode(): string {
 }
 
 export function buildOtpEmail(otp: string): { subject: string; html: string; text: string } {
-  const subject = `[KURMAPLUS] Kode Verifikasi OTP Anda: ${otp}`;
+  const subject = `Kode verifikasi KURMAPLUS Anda: ${otp}`;
   const text = [
-    "Halo,",
+    `Kode verifikasi KURMAPLUS Anda: ${otp}`,
     "",
-    `Kode verifikasi (OTP) KURMAPLUS Anda adalah: ${otp}`,
-    "",
+    "Masukkan kode di atas pada halaman checkout KURMAPLUS.",
     "Kode ini berlaku selama 10 menit. Jangan bagikan kode ini kepada siapa pun.",
     "Jika Anda tidak merasa meminta kode ini, abaikan email ini.",
-    "",
-    "Salam hangat,",
-    "KURMAPLUS",
   ].join("\n");
 
   const html = `<!doctype html>
@@ -149,26 +145,26 @@ export function buildOtpEmail(otp: string): { subject: string; html: string; tex
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f7f1e6;padding:24px 12px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:480px;background:#fffaf2;border:1px solid #e4d8c5;border-radius:14px;overflow:hidden;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:460px;background:#fffaf2;border:1px solid #e4d8c5;border-radius:16px;overflow:hidden;">
           <tr>
             <td style="padding:20px 24px;background:#4a5a2b;color:#fffaf2;">
-              <div style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;opacity:0.9;">KURMAPLUS</div>
-              <div style="font-size:20px;font-weight:700;margin-top:4px;">Kode Verifikasi Email</div>
+              <div style="font-size:12px;letter-spacing:0.1em;text-transform:uppercase;opacity:0.9;">KURMAPLUS</div>
+              <div style="font-size:19px;font-weight:700;margin-top:4px;">Kode Verifikasi Anda</div>
             </td>
           </tr>
           <tr>
             <td style="padding:24px;">
-              <p style="margin:0 0 14px;font-size:15px;line-height:1.5;">
-                Masukkan kode OTP berikut di halaman checkout KURMAPLUS untuk memverifikasi email Anda:
+              <p style="margin:0 0 14px;font-size:14px;color:#5c4e40;line-height:1.5;">
+                Kode verifikasi KURMAPLUS Anda adalah:
               </p>
-              <div style="margin:0 0 18px;padding:16px;background:#f3eadc;border:1px dashed #c8b698;border-radius:10px;text-align:center;">
-                <span style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:30px;font-weight:800;letter-spacing:0.25em;color:#2c2219;">${otp}</span>
+              <div style="margin:0 0 18px;padding:18px 16px;background:#f3eadc;border:1px solid #dfd0b8;border-radius:12px;text-align:center;">
+                <span style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:32px;font-weight:800;letter-spacing:0.28em;color:#241710;user-select:all;">${otp}</span>
               </div>
               <p style="margin:0 0 8px;font-size:13px;color:#6b5c4c;line-height:1.5;">
-                Kode ini berlaku selama <strong>10 menit</strong>. Demi keamanan, jangan bagikan kode ini kepada siapa pun.
+                Berlaku selama <strong>10 menit</strong>. Jangan bagikan kode ini kepada siapa pun.
               </p>
               <p style="margin:0;font-size:12px;color:#8a7a68;">
-                Abaikan email ini jika Anda tidak merasa melakukan permintaan verifikasi.
+                Abaikan email ini bila Anda tidak merasa melakukan permintaan verifikasi.
               </p>
             </td>
           </tr>
