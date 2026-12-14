@@ -24,7 +24,7 @@ export interface StorePublicContext {
 }
 
 export function sanitizeChatHistory(turns: ChatTurn[]): ChatTurn[] {
-  return turns
+  const cleaned = turns
     .filter(
       (t) =>
         (t.role === "user" || t.role === "model") &&
@@ -36,6 +36,9 @@ export function sanitizeChatHistory(turns: ChatTurn[]): ChatTurn[] {
       role: t.role,
       text: t.text.trim().slice(0, MAX_USER_MESSAGE_CHARS),
     }));
+  // Gemini API mewajibkan giliran pertama pada `contents` ber-role `user`.
+  const firstUserIdx = cleaned.findIndex((t) => t.role === "user");
+  return firstUserIdx === -1 ? [] : cleaned.slice(firstUserIdx);
 }
 
 export function buildStoreSystemPrompt(ctx: StorePublicContext): string {
@@ -177,20 +180,28 @@ export async function askStoreAssistant(params: {
       })),
       generationConfig: {
         temperature: 0.4,
-        maxOutputTokens: 350,
+        maxOutputTokens: 450,
+        thinkingConfig: { thinkingBudget: 0 },
       },
     }),
     signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
   });
 
   if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    console.error("[cs-ai] Gemini error:", res.status, errText);
     throw new Error(`Gemini API gagal merespons (${res.status}).`);
   }
 
   const data = (await res.json()) as {
-    candidates?: { content?: { parts?: { text?: string }[] } }[];
+    candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[];
   };
-  const reply = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? "";
+  const parts = data.candidates?.[0]?.content?.parts ?? [];
+  const reply = parts
+    .filter((p) => !p.thought)
+    .map((p) => p.text ?? "")
+    .join("")
+    .trim();
   if (!reply) {
     throw new Error("Respons asisten kosong.");
   }

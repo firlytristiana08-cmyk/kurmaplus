@@ -28,6 +28,7 @@ describe("cs-ai helper", () => {
   it("membatasi panjang pesan dan jumlah riwayat chat", () => {
     const longText = "a".repeat(500);
     const cleaned = sanitizeChatHistory([
+      { role: "model", text: "sapaan awal" },
       { role: "user", text: "1" },
       { role: "model", text: "2" },
       { role: "user", text: "3" },
@@ -36,9 +37,9 @@ describe("cs-ai helper", () => {
       { role: "model", text: "6" },
       { role: "user", text: longText },
     ]);
-    expect(cleaned).toHaveLength(6);
-    expect(cleaned[0]?.text).toBe("2");
-    expect(cleaned[5]?.text.length).toBe(MAX_USER_MESSAGE_CHARS);
+    expect(cleaned).toHaveLength(5);
+    expect(cleaned[0]).toEqual({ role: "user", text: "3" });
+    expect(cleaned[4]?.text.length).toBe(MAX_USER_MESSAGE_CHARS);
   });
 
   it("menyusun system prompt hanya dari data publik toko dan aturan penolakan ketat", () => {
