@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { CART_STORAGE_KEY, cart } from '#lib/cart.svelte';
 	import { recordInternalNavigation } from '#lib/components/BackLink.svelte';
+	import CsChatWidget from '#lib/components/CsChatWidget.svelte';
 	import '../app.css';
 
 	let { children } = $props();
@@ -85,3 +86,7 @@
 {/if}
 
 {@render children()}
+
+{#if page.url.pathname !== '/' && !page.url.pathname.startsWith('/admin')}
+	<CsChatWidget />
+{/if}
