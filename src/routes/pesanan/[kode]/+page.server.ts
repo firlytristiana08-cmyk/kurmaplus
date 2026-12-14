@@ -1,6 +1,6 @@
 import { type Actions, error, fail, redirect } from "@sveltejs/kit";
 import { publicBaseUrl } from "#lib/server/base-url";
-import { sendCustomerPaidEmail } from "#lib/server/customer-email";
+import { sendCustomerPaidEmail, sendOwnerPaidEmail } from "#lib/server/customer-email";
 import {
   expireStaleOrders,
   getOrderByCode,
@@ -40,10 +40,14 @@ export const load = async ({ params, url }): Promise<OrderPageData> => {
         order.status = "paid";
         order.paidAt = now.toISOString();
         if (paid) {
-          await sendCustomerPaidEmail(order, {
-            baseUrl: publicBaseUrl(url.origin),
-            shopWhatsapp: settings.shop_whatsapp ?? settings.whatsapp_owner ?? "",
-          }).catch(() => false);
+          const baseUrl = publicBaseUrl(url.origin);
+          await Promise.all([
+            sendCustomerPaidEmail(order, {
+              baseUrl,
+              shopWhatsapp: settings.shop_whatsapp ?? settings.whatsapp_owner ?? "",
+            }).catch(() => false),
+            sendOwnerPaidEmail(order, { baseUrl }).catch(() => false),
+          ]);
         }
       }
     } catch {

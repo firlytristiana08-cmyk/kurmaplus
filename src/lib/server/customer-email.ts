@@ -12,6 +12,7 @@ import { getOrderByCode, getSettings, type OrderDetail } from "./db";
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 const DEFAULT_FROM = "KURMAPLUS <admin@kurmaplus.com>";
 const DEFAULT_REPLY_TO = "admin@kurmaplus.com";
+export const DEFAULT_OWNER_NOTIFY_EMAIL = "hasbidiqi16@gmail.com";
 const SEND_TIMEOUT_MS = 4500;
 
 export interface CustomerEmailContent {
@@ -212,6 +213,153 @@ export async function sendCustomerPaidEmailByCode(
       shopWhatsapp: settings.shop_whatsapp ?? settings.whatsapp_owner ?? "",
       apiKey,
     });
+  } catch {
+    return false;
+  }
+}
+
+export interface SendOwnerEmailOptions {
+  baseUrl: string;
+  ownerEmail?: string;
+  apiKey?: string;
+  from?: string;
+  fetchFn?: typeof fetch;
+}
+
+/** Menyusun email notifikasi pesanan lunas untuk pemilik toko. */
+export function buildOwnerPaidEmail(
+  order: OrderDetail,
+  options: Pick<SendOwnerEmailOptions, "baseUrl">,
+): CustomerEmailContent {
+  const baseUrl = normalizeBaseUrl(options.baseUrl);
+  const adminOrderUrl = `${baseUrl}/admin/pesanan/${encodeURIComponent(order.code)}`;
+  const deliveryLabel = formatDateId(order.deliveryDate);
+  const totalLabel = formatRupiah(order.totalIdr);
+
+  const subject = `[KURMAPLUS] Pesanan Baru Lunas — ${order.code} (${totalLabel})`;
+
+  const textItems = order.items
+    .map((item) => `- ${item.qty}x ${item.name} (${formatRupiah(item.priceIdr * item.qty)})`)
+    .join("\n");
+
+  const text = [
+    `Pesanan baru telah LUNAS: ${order.code}`,
+    "",
+    `Pembeli       : ${order.customerName}`,
+    `Email         : ${order.email ?? "-"}`,
+    `Kurir         : ${order.courier}`,
+    `Jadwal kirim  : ${deliveryLabel}`,
+    `Alamat        : ${order.address}, ${order.city}`,
+    ...(order.note ? [`Patokan       : ${order.note}`] : []),
+    "",
+    "Item pesanan:",
+    textItems,
+    ...(order.discountIdr > 0
+      ? [
+          `Subtotal      : ${formatRupiah(order.subtotalIdr)}`,
+          `Promo         : -${formatRupiah(order.discountIdr)} (${order.promoLabel ?? "Promo"})`,
+        ]
+      : []),
+    `Total dibayar : ${totalLabel}`,
+    "",
+    `Buka di Portal Admin: ${adminOrderUrl}`,
+  ].join("\n");
+
+  const htmlItems = order.items
+    .map(
+      (item) =>
+        `<tr>
+          <td style="padding:6px 0;border-bottom:1px solid #e7dac3;font-size:14px;color:#241710;">${item.qty}x ${escapeHtml(item.name)}</td>
+          <td style="padding:6px 0;border-bottom:1px solid #e7dac3;font-size:14px;color:#241710;text-align:right;white-space:nowrap;">${escapeHtml(formatRupiah(item.priceIdr * item.qty))}</td>
+        </tr>`,
+    )
+    .join("");
+
+  const html = `<!doctype html>
+<html lang="id">
+<body style="margin:0;padding:24px 12px;background:#f4ede0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#241710;line-height:1.5;">
+  <div style="max-width:560px;margin:0 auto;background:#fffdf8;border:1px solid #e7dac3;border-radius:16px;overflow:hidden;">
+    <div style="background:#4a5a2b;color:#fffdf8;padding:18px 24px;">
+      <div style="font-size:12px;letter-spacing:0.12em;text-transform:uppercase;opacity:0.9;">KURMAPLUS ADMIN</div>
+      <h1 style="margin:6px 0 0;font-size:20px;font-weight:700;color:#fffdf8;">Pesanan Baru Lunas — ${escapeHtml(order.code)}</h1>
+    </div>
+    <div style="padding:24px;">
+      <div style="background:#f4ede0;border:1px solid #e7dac3;border-radius:12px;padding:14px 16px;margin-bottom:18px;font-size:14px;">
+        <div><strong>Pembeli:</strong> ${escapeHtml(order.customerName)}</div>
+        <div><strong>Email:</strong> ${escapeHtml(order.email ?? "-")}</div>
+        <div><strong>Kurir:</strong> ${escapeHtml(order.courier)}</div>
+        <div><strong>Jadwal kirim:</strong> ${escapeHtml(deliveryLabel)}</div>
+        <div><strong>Alamat:</strong> ${escapeHtml(order.address)}, ${escapeHtml(order.city)}</div>
+        ${order.note ? `<div><strong>Patokan:</strong> ${escapeHtml(order.note)}</div>` : ""}
+      </div>
+
+      <table style="width:100%;border-collapse:collapse;margin-bottom:16px;">
+        <tbody>${htmlItems}</tbody>
+        <tfoot>
+          ${
+            order.discountIdr > 0
+              ? `<tr>
+                  <td style="padding:8px 0 0;font-size:14px;color:#63574f;">Subtotal</td>
+                  <td style="padding:8px 0 0;font-size:14px;color:#63574f;text-align:right;white-space:nowrap;">${escapeHtml(formatRupiah(order.subtotalIdr))}</td>
+                </tr>
+                <tr>
+                  <td style="padding:4px 0 0;font-size:14px;color:#4a5a2b;font-weight:700;">${escapeHtml(order.promoLabel ?? "Promo")}</td>
+                  <td style="padding:4px 0 0;font-size:14px;color:#4a5a2b;font-weight:700;text-align:right;white-space:nowrap;">-${escapeHtml(formatRupiah(order.discountIdr))}</td>
+                </tr>`
+              : ""
+          }
+          <tr>
+            <td style="padding:10px 0 0;font-size:15px;font-weight:700;">Total Dibayar</td>
+            <td style="padding:10px 0 0;font-size:15px;font-weight:700;text-align:right;white-space:nowrap;">${escapeHtml(totalLabel)}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <a href="${escapeHtml(adminOrderUrl)}" style="display:inline-block;background:#ab3710;color:#fffdf8;text-decoration:none;font-weight:700;font-size:14px;padding:11px 20px;border-radius:12px;">Buka di Portal Admin</a>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  return { subject, html, text };
+}
+
+/** Mengirim notifikasi email ke pemilik toko setiap ada pesanan lunas. Gagal-aman. */
+export async function sendOwnerPaidEmail(
+  order: OrderDetail,
+  options: SendOwnerEmailOptions,
+): Promise<boolean> {
+  const recipient = (
+    options.ownerEmail ??
+    process.env.OWNER_NOTIFY_EMAIL ??
+    DEFAULT_OWNER_NOTIFY_EMAIL
+  ).trim();
+  const apiKey = (options.apiKey ?? process.env.RESEND_API_KEY ?? "").trim();
+  if (recipient === "" || apiKey === "") return false;
+
+  const from = (options.from ?? process.env.EMAIL_FROM ?? DEFAULT_FROM).trim();
+  const replyTo = (order.email ?? DEFAULT_REPLY_TO).trim() || DEFAULT_REPLY_TO;
+  const fetchFn = options.fetchFn ?? fetch;
+  const content = buildOwnerPaidEmail(order, options);
+
+  try {
+    const response = await fetchFn(RESEND_ENDPOINT, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${apiKey}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [recipient],
+        reply_to: replyTo,
+        subject: content.subject,
+        html: content.html,
+        text: content.text,
+      }),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+    });
+    return response.ok;
   } catch {
     return false;
   }

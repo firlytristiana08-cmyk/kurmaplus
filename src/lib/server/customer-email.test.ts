@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildOrderPaidEmail, sendCustomerPaidEmail } from "./customer-email";
+import {
+  buildOrderPaidEmail,
+  buildOwnerPaidEmail,
+  sendCustomerPaidEmail,
+  sendOwnerPaidEmail,
+} from "./customer-email";
 import type { OrderDetail } from "./db";
 
 function sampleOrder(overrides: Partial<OrderDetail> = {}): OrderDetail {
@@ -146,5 +151,29 @@ describe("sendCustomerPaidEmail", () => {
         fetchFn: failNet as unknown as typeof fetch,
       }),
     ).toBe(false);
+  });
+});
+
+describe("sendOwnerPaidEmail", () => {
+  it("mengirim notifikasi lunas dari admin@kurmaplus.com ke hasbidiqi16@gmail.com", async () => {
+    const content = buildOwnerPaidEmail(sampleOrder(), { baseUrl: "https://kurmaplus.com" });
+    expect(content.subject).toContain("NGUE9SYN");
+    expect(content.html).toContain("https://kurmaplus.com/admin/pesanan/NGUE9SYN");
+    expect(content.text).toContain("Ahmad");
+
+    const fetchSpy = vi.fn(
+      async () => new Response(JSON.stringify({ id: "em_owner" }), { status: 200 }),
+    );
+    const ok = await sendOwnerPaidEmail(sampleOrder(), {
+      baseUrl: "https://kurmaplus.com",
+      apiKey: "re_test_123",
+      fetchFn: fetchSpy as unknown as typeof fetch,
+    });
+    expect(ok).toBe(true);
+    const [, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
+    const payload = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(payload.from).toBe("KURMAPLUS <admin@kurmaplus.com>");
+    expect(payload.to).toEqual(["hasbidiqi16@gmail.com"]);
+    expect(payload.reply_to).toBe("ahmad@example.com");
   });
 });

@@ -1,6 +1,6 @@
 import { json, type RequestHandler } from "@sveltejs/kit";
 import { publicBaseUrl } from "#lib/server/base-url";
-import { sendCustomerPaidEmail } from "#lib/server/customer-email";
+import { sendCustomerPaidEmail, sendOwnerPaidEmail } from "#lib/server/customer-email";
 import {
   expireOrderByInvoice,
   getOrderByCode,
@@ -84,6 +84,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
               process.env.TELEGRAM_BOT_TOKEN,
             ).catch(() => false),
             sendCustomerPaidEmail(order, { baseUrl, shopWhatsapp }).catch(() => false),
+            sendOwnerPaidEmail(order, { baseUrl }).catch(() => false),
           ]);
         }
       } catch {
