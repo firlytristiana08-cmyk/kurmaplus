@@ -165,7 +165,7 @@
 				<span class="tabular">{formatRupiah(order.subtotalIdr)}</span>
 			</div>
 			<div class="promo-row">
-				<span>{order.promoLabel ?? 'Promo Pemesan Pertama'}</span>
+				<span>{(order.promoLabel ?? 'Promo').replace(/\s*\(.*\)$/, '')}</span>
 				<span class="tabular">-{formatRupiah(order.discountIdr)}</span>
 			</div>
 		{/if}

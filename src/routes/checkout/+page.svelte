@@ -1144,7 +1144,7 @@
 						<span class="tabular">{formatRupiah(subtotal)}</span>
 					</div>
 					<div class="promo-row">
-						<span>{activeVoucher.title} ({activeVoucher.desc})</span>
+						<span>{activeVoucher.title}</span>
 						<span class="tabular">-{formatRupiah(discountIdr)}</span>
 					</div>
 				{/if}
