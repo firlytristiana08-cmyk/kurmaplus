@@ -750,6 +750,17 @@ export async function getProductBySlug(slug: string): Promise<ProductView | null
   return row ? toProductView(db, row) : null;
 }
 
+import {
+  type BundlingPromoConfig,
+  bundlingLabelOf,
+  calculateBundlingDiscount,
+  calculateFirstOrderDiscount,
+  type FirstOrderPromoConfig,
+  isBundlingEligible,
+  type PromoEligibilityResult,
+  promoLabelOf,
+} from "./promo";
+
 export interface CreateOrderInput {
   code: string;
   customerName: string;
@@ -765,10 +776,14 @@ export interface CreateOrderInput {
   items: { productId: number; qty: number }[];
   now: Date;
   paymentTimeoutMinutes: number;
+  deviceId?: string | null;
+  clientIp?: string | null;
+  promoConfig?: FirstOrderPromoConfig;
+  bundlingConfig?: BundlingPromoConfig;
 }
 
 export type CreateOrderResult =
-  | { ok: true; code: string; totalIdr: number }
+  | { ok: true; code: string; totalIdr: number; discountIdr: number; promoLabel: string | null }
   | { ok: false; reason: "stock"; productId: number; requested: number; available: number };
 
 class InsufficientStockError extends Error {
@@ -794,11 +809,56 @@ interface OrderRow {
   courier: string;
   delivery_date: string;
   subtotal_idr: number;
+  discount_idr: number;
+  promo_label: string | null;
   total_idr: number;
   note: string | null;
   created_at: string;
   expires_at: string;
   paid_at: string | null;
+}
+
+const ACTIVE_PROMO_STATUSES = "('pending_payment', 'paid', 'packed', 'shipped', 'done')";
+
+async function checkEligibilityWithDb(
+  reader: Pick<Db, "get">,
+  params: { phone?: string | null; deviceId?: string | null; clientIp?: string | null; now: Date },
+): Promise<PromoEligibilityResult> {
+  if (params.phone) {
+    const usedPhone = await reader.get<{ ok: number }>(
+      `SELECT 1 AS ok FROM orders WHERE customer_phone = ? AND status IN ${ACTIVE_PROMO_STATUSES} LIMIT 1`,
+      [params.phone],
+    );
+    if (usedPhone) return { eligible: false, reason: "phone" };
+  }
+  if (params.deviceId) {
+    const usedDevice = await reader.get<{ ok: number }>(
+      `SELECT 1 AS ok FROM orders WHERE device_id = ? AND status IN ${ACTIVE_PROMO_STATUSES} LIMIT 1`,
+      [params.deviceId],
+    );
+    if (usedDevice) return { eligible: false, reason: "device" };
+  }
+  if (params.clientIp && params.clientIp !== "lokal") {
+    const cutoff24h = new Date(params.now.getTime() - 86_400_000).toISOString();
+    const usedIp = await reader.get<{ ok: number }>(
+      `SELECT 1 AS ok FROM orders
+       WHERE client_ip = ? AND discount_idr > 0 AND status IN ${ACTIVE_PROMO_STATUSES} AND created_at >= ?
+       LIMIT 1`,
+      [params.clientIp, cutoff24h],
+    );
+    if (usedIp) return { eligible: false, reason: "ip" };
+  }
+  return { eligible: true };
+}
+
+export async function checkFirstOrderEligibility(params: {
+  phone?: string | null;
+  deviceId?: string | null;
+  clientIp?: string | null;
+  now?: Date;
+}): Promise<PromoEligibilityResult> {
+  const db = await getDb();
+  return checkEligibilityWithDb(db, { ...params, now: params.now ?? new Date() });
 }
 
 // BR-09 + FR-09: penguncian stok dan pembuatan pesanan dalam satu transaksi.
@@ -808,15 +868,18 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     return await db.transaction(async (tx) => {
       const lines: { priceIdr: number; qty: number }[] = [];
       const snapshots: { productId: number; name: string; priceIdr: number; qty: number }[] = [];
+      const promoItems: { productId: number; weightGrams: number }[] = [];
       for (const item of input.items) {
         const product = await tx.get<{
           id: number;
           name: string;
           stock: number;
           price_idr: number;
-        }>("SELECT id, name, stock, price_idr FROM products WHERE id = ? AND is_active = 1", [
-          item.productId,
-        ]);
+          weight_grams: number;
+        }>(
+          "SELECT id, name, stock, price_idr, weight_grams FROM products WHERE id = ? AND is_active = 1",
+          [item.productId],
+        );
         if (!product || product.stock < item.qty) {
           throw new InsufficientStockError({
             ok: false,
@@ -840,6 +903,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
           });
         }
         lines.push({ priceIdr: product.price_idr, qty: item.qty });
+        promoItems.push({ productId: product.id, weightGrams: product.weight_grams });
         snapshots.push({
           productId: item.productId,
           name: product.name,
@@ -849,15 +913,39 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
       }
 
       const subtotal = subtotalIdr(lines);
-      const total = totalIdr(subtotal);
+      let discountIdr = 0;
+      let promoLabel: string | null = null;
+      if (input.promoConfig?.enabled) {
+        const eligibility = await checkEligibilityWithDb(tx, {
+          phone: input.customerPhone,
+          deviceId: input.deviceId ?? null,
+          clientIp: input.clientIp ?? null,
+          now: input.now,
+        });
+        if (eligibility.eligible) {
+          discountIdr = calculateFirstOrderDiscount(subtotal, input.promoConfig);
+          if (discountIdr > 0) {
+            promoLabel = promoLabelOf(input.promoConfig);
+          }
+        }
+      } else if (input.bundlingConfig?.enabled) {
+        const bundling = isBundlingEligible(promoItems, subtotal, input.bundlingConfig);
+        if (bundling.eligible) {
+          discountIdr = calculateBundlingDiscount(subtotal, input.bundlingConfig);
+          if (discountIdr > 0) {
+            promoLabel = bundlingLabelOf(input.bundlingConfig);
+          }
+        }
+      }
+      const total = Math.max(0, totalIdr(subtotal) - discountIdr);
       const createdAt = input.now.toISOString();
       const expiresAt = new Date(
         input.now.getTime() + input.paymentTimeoutMinutes * 60_000,
       ).toISOString();
 
       await tx.run(
-        `INSERT INTO orders (code, status, customer_name, customer_phone, email, address, city, lat, lng, courier, delivery_date, subtotal_idr, total_idr, note, created_at, expires_at)
-				 VALUES (?, 'pending_payment', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO orders (code, status, customer_name, customer_phone, email, address, city, lat, lng, courier, delivery_date, subtotal_idr, discount_idr, promo_label, total_idr, device_id, client_ip, note, created_at, expires_at)
+         VALUES (?, 'pending_payment', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           input.code,
           input.customerName,
@@ -870,7 +958,11 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
           input.courier,
           input.deliveryDate,
           subtotal,
+          discountIdr,
+          promoLabel,
           total,
+          input.deviceId ?? null,
+          input.clientIp ?? null,
           input.note,
           createdAt,
           expiresAt,
@@ -900,7 +992,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
         "INSERT INTO payments (order_id, invoice_number, checkout_url, status, created_at) VALUES (?, ?, NULL, 'pending', ?)",
         [order.id, input.code, createdAt],
       );
-      return { ok: true as const, code: input.code, totalIdr: total };
+      return { ok: true as const, code: input.code, totalIdr: total, discountIdr, promoLabel };
     });
   } catch (error) {
     if (error instanceof InsufficientStockError) {
@@ -929,6 +1021,8 @@ export interface OrderDetail {
   courier: string;
   deliveryDate: string;
   subtotalIdr: number;
+  discountIdr: number;
+  promoLabel: string | null;
   totalIdr: number;
   note: string | null;
   createdAt: string;
@@ -962,6 +1056,8 @@ async function orderDetailFromRow(db: Db, row: OrderRow): Promise<OrderDetail> {
     courier: row.courier,
     deliveryDate: row.delivery_date,
     subtotalIdr: row.subtotal_idr,
+    discountIdr: row.discount_idr ?? 0,
+    promoLabel: row.promo_label ?? null,
     totalIdr: row.total_idr,
     note: row.note,
     createdAt: row.created_at,
@@ -976,6 +1072,51 @@ export async function getOrderByCode(code: string): Promise<OrderDetail | null> 
   const db = await getDb();
   const row = await db.get<OrderRow>("SELECT * FROM orders WHERE code = ?", [code]);
   return row ? orderDetailFromRow(db, row) : null;
+}
+
+export interface VerifiedCustomerProfile {
+  customerName: string;
+  customerPhone: string;
+  email: string;
+  address: string;
+  city: string;
+  lat: number;
+  lng: number;
+  note: string;
+}
+
+export async function getLatestCustomerProfileByPhone(
+  phone: string,
+): Promise<VerifiedCustomerProfile | null> {
+  const db = await getDb();
+  const row = await db.get<{
+    customer_name: string;
+    customer_phone: string;
+    email: string | null;
+    address: string;
+    city: string;
+    lat: number;
+    lng: number;
+    note: string | null;
+  }>(
+    `SELECT customer_name, customer_phone, email, address, city, lat, lng, note
+     FROM orders
+     WHERE customer_phone = ?
+     ORDER BY created_at DESC
+     LIMIT 1`,
+    [phone],
+  );
+  if (!row) return null;
+  return {
+    customerName: row.customer_name,
+    customerPhone: row.customer_phone,
+    email: row.email ?? "",
+    address: row.address,
+    city: row.city,
+    lat: row.lat,
+    lng: row.lng,
+    note: row.note ?? "",
+  };
 }
 
 // FR-15: lacak hanya cocok dengan kode + 4 digit terakhir WhatsApp.

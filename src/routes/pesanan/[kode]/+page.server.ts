@@ -10,6 +10,7 @@ import {
   saveCheckoutUrl,
 } from "#lib/server/db";
 import { checkStatus, createCheckoutPayment, loadDokuConfig } from "#lib/server/doku";
+import { dokuLineItemsWithDiscount } from "#lib/server/promo";
 import { terlampaui } from "#lib/server/rate-limit";
 
 export interface OrderPageData {
@@ -109,11 +110,18 @@ export const actions: Actions = {
         },
         callbackUrl: `${publicBaseUrl(url.origin)}/pesanan/${order.code}?dari=pembayaran`,
         notificationUrl: `${publicBaseUrl(url.origin)}/api/webhook/doku`,
-        lineItems: order.items.map((item) => ({
-          name: item.name,
-          quantity: item.qty,
-          price: item.priceIdr,
-        })),
+        lineItems: dokuLineItemsWithDiscount(
+          order.items.map((item) => ({
+            name: item.name,
+            quantity: item.qty,
+            price: item.priceIdr,
+          })),
+          order.discountIdr,
+          order.totalIdr,
+          order.promoLabel?.startsWith("Promo Bundling")
+            ? "Promo Bundling"
+            : "Promo Pemesan Pertama",
+        ),
       });
       await saveCheckoutUrl(order.code, payment.paymentUrl);
       paymentUrl = payment.paymentUrl;

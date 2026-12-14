@@ -478,4 +478,24 @@ describe("admin: manajemen detail & foto produk", () => {
     );
     expect(rows.map((r) => r.sort_order)).toEqual([0, 1, 2, 3, 4]);
   });
+
+  it("pengaturan promo pemesan pertama dan bundling bisa disimpan", async () => {
+    const res = await admin.adminUpdateSettings(
+      {
+        first_order_promo_enabled: "1",
+        first_order_promo_percent: "50",
+        first_order_promo_max_idr: "15000",
+        bundling_promo_enabled: "1",
+        bundling_promo_min_subtotal_idr: "150000",
+        bundling_promo_percent: "10",
+        bundling_promo_max_idr: "20000",
+      },
+      "tes",
+      now,
+    );
+    expect(res.ok).toBe(true);
+    const settings = await db.getSettings();
+    expect(settings.first_order_promo_enabled).toBe("1");
+    expect(settings.bundling_promo_min_subtotal_idr).toBe("150000");
+  });
 });

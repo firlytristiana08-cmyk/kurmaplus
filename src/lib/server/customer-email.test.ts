@@ -16,6 +16,8 @@ function sampleOrder(overrides: Partial<OrderDetail> = {}): OrderDetail {
     courier: "Grab Express",
     deliveryDate: "2026-12-06",
     subtotalIdr: 135000,
+    discountIdr: 0,
+    promoLabel: null,
     totalIdr: 135000,
     note: null,
     createdAt: "2026-12-04T04:00:00.000Z",
@@ -48,6 +50,20 @@ describe("buildOrderPaidEmail", () => {
     expect(content.text).toContain("4 digit terakhir: 7890");
     expect(content.text).toContain("https://kurmaplus.com/lacak");
     expect(content.text).toContain("https://kurmaplus.com/pesanan/NGUE9SYN");
+
+    const withPromo = buildOrderPaidEmail(
+      sampleOrder({
+        subtotalIdr: 135000,
+        discountIdr: 15000,
+        promoLabel: "Promo Pemesan Pertama (50%, maks. Rp15.000)",
+        totalIdr: 120000,
+      }),
+      { baseUrl: "https://kurmaplus.com" },
+    );
+    expect(withPromo.html).toContain("Promo Pemesan Pertama");
+    expect(withPromo.html).toContain("-Rp15.000");
+    expect(withPromo.text).toContain("Subtotal");
+    expect(withPromo.text).toContain("-Rp15.000");
   });
 
   it("meng-escape karakter HTML pada input pembeli", () => {

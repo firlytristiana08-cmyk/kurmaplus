@@ -3,21 +3,36 @@ import * as v from "valibot";
 import { publicBaseUrl } from "#lib/server/base-url";
 import {
   bookedCounts,
+  checkFirstOrderEligibility,
   createOrder,
   expireStaleOrders,
+  getLatestCustomerProfileByPhone,
   getSettings,
   listProducts,
   newCode,
   type ProductView,
   saveCheckoutUrl,
+  type VerifiedCustomerProfile,
 } from "#lib/server/db";
 import { createCheckoutPayment, loadDokuConfig } from "#lib/server/doku";
+import {
+  loadFazpassConfig,
+  otpSigningSecret,
+  verifyToken,
+  WA_SESSION_COOKIE,
+  type WaSessionPayload,
+} from "#lib/server/fazpass";
 import {
   boundsFromSettings,
   isInServiceArea,
   isServiceCity,
   JABODETABEK_CITIES,
 } from "#lib/server/geo";
+import {
+  bundlingConfigFromSettings,
+  dokuLineItemsWithDiscount,
+  promoConfigFromSettings,
+} from "#lib/server/promo";
 import { sudahPenuh } from "#lib/server/rate-limit";
 import {
   type DeliveryOption,
@@ -25,6 +40,21 @@ import {
   isDeliverableDate,
 } from "#lib/server/schedule";
 import { checkoutSchema, normalizePhone } from "#lib/server/validation";
+
+export interface CheckoutPromoView {
+  enabled: boolean;
+  percent: number;
+  maxDiscountIdr: number;
+  eligible: boolean;
+  reason: "disabled" | "phone" | "device" | "ip" | null;
+}
+
+export interface BundlingPromoView {
+  enabled: boolean;
+  minSubtotalIdr: number;
+  percent: number;
+  maxDiscountIdr: number;
+}
 
 export interface CheckoutData {
   products: ProductView[];
@@ -35,6 +65,19 @@ export interface CheckoutData {
   previewPayment: boolean;
   storeOpen: boolean;
   directMode: boolean;
+  promo: CheckoutPromoView;
+  bundlingPromo: BundlingPromoView;
+  verifiedPhone: string | null;
+  verifiedProfile: VerifiedCustomerProfile | null;
+  otpPreviewMode: boolean;
+}
+
+function clientIpFrom(request: Request): string {
+  return (
+    request.headers.get("cf-connecting-ip")?.trim() ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "lokal"
+  );
 }
 
 function closedDatesOf(settings: Record<string, string>): string[] {
@@ -46,10 +89,40 @@ function closedDatesOf(settings: Record<string, string>): string[] {
   }
 }
 
-export const load = async ({ url }): Promise<CheckoutData> => {
+export const load = async ({ url, cookies, request }): Promise<CheckoutData> => {
   const settings = await getSettings();
   const closedDates = closedDatesOf(settings);
   const now = new Date();
+  let deviceId = cookies.get("kurma_device");
+  if (!deviceId || deviceId.length < 16) {
+    deviceId = crypto.randomUUID();
+    cookies.set("kurma_device", deviceId, {
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      secure: url.protocol === "https:",
+      maxAge: 60 * 60 * 24 * 365,
+    });
+  }
+  const waSession = await verifyToken<WaSessionPayload>(
+    cookies.get(WA_SESSION_COOKIE),
+    otpSigningSecret(process.env),
+  );
+  const verifiedPhone = waSession?.phone ?? null;
+  const verifiedProfile = verifiedPhone
+    ? await getLatestCustomerProfileByPhone(verifiedPhone)
+    : null;
+  const promoConfig = promoConfigFromSettings(settings);
+  const bundlingPromo = bundlingConfigFromSettings(settings);
+  const eligibility = promoConfig.enabled
+    ? await checkFirstOrderEligibility({
+        phone: verifiedPhone,
+        deviceId,
+        clientIp: clientIpFrom(request),
+        now,
+      })
+    : { eligible: false, reason: "disabled" as const };
+
   const scheduleSettings = {
     cutoffWeekday: Number(settings.order_cutoff_weekday),
     cutoffTime: settings.order_cutoff_time ?? "23:59",
@@ -68,6 +141,17 @@ export const load = async ({ url }): Promise<CheckoutData> => {
     previewPayment: loadDokuConfig(process.env) === null,
     storeOpen: settings.store_open !== "0",
     directMode: url.searchParams.has("beli"),
+    promo: {
+      enabled: promoConfig.enabled,
+      percent: promoConfig.percent,
+      maxDiscountIdr: promoConfig.maxDiscountIdr,
+      eligible: promoConfig.enabled && eligibility.eligible,
+      reason: eligibility.reason ?? null,
+    },
+    bundlingPromo,
+    verifiedPhone,
+    verifiedProfile,
+    otpPreviewMode: loadFazpassConfig(process.env) === null,
   };
 };
 
@@ -81,12 +165,12 @@ function isRateLimited(ip: string, now: Date): boolean {
 }
 
 export const actions: Actions = {
-  default: async ({ request, url }) => {
+  default: async ({ request, url, cookies }) => {
     const now = new Date();
     await expireStaleOrders(now);
 
     const form = await request.formData();
-    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "lokal";
+    const ip = clientIpFrom(request);
     if (isRateLimited(ip, now)) {
       return fail(429, {
         message: "Terlalu banyak pesanan dari jaringan ini. Coba satu jam lagi.",
@@ -177,6 +261,26 @@ export const actions: Actions = {
 
     const code = newCode();
     const paymentTimeoutMinutes = Number(settings.payment_timeout_minutes);
+    const deviceId = cookies.get("kurma_device") ?? null;
+    const applyVoucher = String(form.get("applyVoucher") ?? "").trim();
+    if (applyVoucher === "first_order") {
+      const waSession = await verifyToken<WaSessionPayload>(
+        cookies.get(WA_SESSION_COOKIE),
+        otpSigningSecret(process.env),
+      );
+      if (!waSession || waSession.phone !== phone) {
+        return fail(400, {
+          message:
+            "Verifikasi nomor WhatsApp dengan kode OTP terlebih dahulu untuk memakai Promo Pemesan Pertama.",
+        });
+      }
+    }
+    const basePromoConfig = promoConfigFromSettings(settings);
+    const baseBundlingConfig = bundlingConfigFromSettings(settings);
+    const promoConfig =
+      applyVoucher === "first_order" ? basePromoConfig : { ...basePromoConfig, enabled: false };
+    const bundlingConfig =
+      applyVoucher === "bundling" ? baseBundlingConfig : { ...baseBundlingConfig, enabled: false };
     const created = await createOrder({
       code,
       customerName: parsed.output.customerName,
@@ -192,6 +296,10 @@ export const actions: Actions = {
       items: parsed.output.items,
       now,
       paymentTimeoutMinutes,
+      deviceId,
+      clientIp: ip,
+      promoConfig,
+      bundlingConfig,
     });
     if (!created.ok) {
       return fail(400, {
@@ -201,7 +309,7 @@ export const actions: Actions = {
 
     const dokuConfig = loadDokuConfig(process.env);
     if (dokuConfig) {
-      const lineItems = parsed.output.items.map((item) => {
+      const rawLineItems = parsed.output.items.map((item) => {
         const product = products.get(item.productId);
         return {
           name: product?.name ?? "Barang",
@@ -209,6 +317,14 @@ export const actions: Actions = {
           price: product?.priceIdr ?? 0,
         };
       });
+      const lineItems = dokuLineItemsWithDiscount(
+        rawLineItems,
+        created.discountIdr,
+        created.totalIdr,
+        created.promoLabel?.startsWith("Promo Bundling")
+          ? "Promo Bundling"
+          : "Promo Pemesan Pertama",
+      );
       let paymentUrl: string;
       try {
         const payment = await createCheckoutPayment(

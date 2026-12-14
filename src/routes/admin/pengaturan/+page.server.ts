@@ -35,6 +35,15 @@ export const actions: Actions = {
       order_cutoff_time: String(form.get("order_cutoff_time") ?? "").trim(),
       payment_timeout_minutes: String(form.get("payment_timeout_minutes") ?? "").trim(),
       daily_capacity: String(form.get("daily_capacity") ?? "").trim(),
+      first_order_promo_enabled:
+        String(form.get("first_order_promo_enabled") ?? "0") === "1" ? "1" : "0",
+      first_order_promo_percent: String(form.get("first_order_promo_percent") ?? "50").trim(),
+      first_order_promo_max_idr: String(form.get("first_order_promo_max_idr") ?? "0").trim() || "0",
+      bundling_promo_enabled: String(form.get("bundling_promo_enabled") ?? "0") === "1" ? "1" : "0",
+      bundling_promo_min_subtotal_idr:
+        String(form.get("bundling_promo_min_subtotal_idr") ?? "150000").trim() || "150000",
+      bundling_promo_percent: String(form.get("bundling_promo_percent") ?? "10").trim(),
+      bundling_promo_max_idr: String(form.get("bundling_promo_max_idr") ?? "0").trim() || "0",
       wa_templates: JSON.stringify({
         konfirmasi: String(form.get("wa_konfirmasi") ?? "").trim(),
         tagih_ongkir: String(form.get("wa_tagih") ?? "").trim(),

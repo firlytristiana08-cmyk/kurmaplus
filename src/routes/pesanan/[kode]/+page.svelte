@@ -159,6 +159,16 @@
 			{/each}
 		</ul>
 		<hr class="divider" />
+		{#if order.discountIdr > 0}
+			<div class="sub-row">
+				<span>Subtotal</span>
+				<span class="tabular">{formatRupiah(order.subtotalIdr)}</span>
+			</div>
+			<div class="promo-row">
+				<span>{order.promoLabel ?? 'Promo Pemesan Pertama'}</span>
+				<span class="tabular">-{formatRupiah(order.discountIdr)}</span>
+			</div>
+		{/if}
 		<div class="total-row">
 			<span>Total (tanpa ongkir)</span>
 			<strong class="tabular">{formatRupiah(order.totalIdr)}</strong>
@@ -312,6 +322,20 @@
 		justify-content: space-between;
 		gap: 1rem;
 		padding: 0.375rem 0;
+	}
+
+	.sub-row,
+	.promo-row {
+		display: flex;
+		justify-content: space-between;
+		gap: 1rem;
+		font-size: 0.9375rem;
+		padding: 0.25rem 0;
+	}
+
+	.promo-row {
+		color: var(--olive);
+		font-weight: 700;
 	}
 
 	.total-row {

@@ -170,6 +170,16 @@
 			</div>
 		{/each}
 		<hr class="divider" />
+		{#if order.discountIdr > 0}
+			<div class="row is-plain-row">
+				<div class="row-main">Subtotal</div>
+				<div class="row-side tabular">{formatRupiah(order.subtotalIdr)}</div>
+			</div>
+			<div class="row is-plain-row">
+				<div class="row-main">{order.promoLabel ?? 'Promo Pemesan Pertama'}</div>
+				<div class="row-side tabular">-{formatRupiah(order.discountIdr)}</div>
+			</div>
+		{/if}
 		<div class="row is-plain-row">
 			<div class="row-main"><strong>Total pesanan</strong></div>
 			<div class="row-side tabular"><strong>{formatRupiah(order.totalIdr)}</strong></div>

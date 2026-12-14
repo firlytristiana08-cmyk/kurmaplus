@@ -137,4 +137,122 @@ describe("db: stok, pembayaran, kedaluwarsa (BR-09, BR-11..BR-13, FR-09..FR-13)"
     expect(await db.findOrderByCodeAndPhoneTail("ORDER001", "0000")).toBeNull();
     expect(await db.findOrderByCodeAndPhoneTail("TIDAKADA", "7890")).toBeNull();
   });
+
+  it("promo pemesan pertama hanya berlaku 1x per nomor WA, device, dan IP 24 jam", async () => {
+    const promoConfig = { enabled: true, percent: 50, maxDiscountIdr: 15_000 };
+    const baseInput = {
+      customerName: "Pembeli Promo",
+      address: "Jalan Promo No. 1",
+      city: "Kota Depok",
+      lat: -6.4,
+      lng: 106.8,
+      courier: "Grab" as const,
+      deliveryDate: "2026-11-15",
+      note: null,
+      items: [{ productId: 1, qty: 1 }],
+      now,
+      paymentTimeoutMinutes: 60,
+      promoConfig,
+    };
+
+    const first = await db.createOrder({
+      ...baseInput,
+      code: "PROMO001",
+      customerPhone: "6281999888777",
+      deviceId: "dev-promo-1",
+      clientIp: "203.0.113.10",
+    });
+    expect(first.ok).toBe(true);
+    if (first.ok) {
+      expect(first.discountIdr).toBe(15_000);
+      expect(first.totalIdr).toBe(50_000);
+    }
+
+    // Nomor WA sama (beda device & IP) -> tidak dapat promo
+    const samePhone = await db.createOrder({
+      ...baseInput,
+      code: "PROMO002",
+      customerPhone: "6281999888777",
+      deviceId: "dev-promo-2",
+      clientIp: "203.0.113.11",
+    });
+    expect(samePhone.ok).toBe(true);
+    if (samePhone.ok) expect(samePhone.discountIdr).toBe(0);
+
+    // Device sama (beda WA & IP) -> tidak dapat promo
+    const sameDevice = await db.createOrder({
+      ...baseInput,
+      code: "PROMO003",
+      customerPhone: "6281999888778",
+      deviceId: "dev-promo-1",
+      clientIp: "203.0.113.12",
+    });
+    expect(sameDevice.ok).toBe(true);
+    if (sameDevice.ok) expect(sameDevice.discountIdr).toBe(0);
+
+    // IP sama dalam 24 jam (beda WA & device) -> tidak dapat promo
+    const sameIp = await db.createOrder({
+      ...baseInput,
+      code: "PROMO004",
+      customerPhone: "6281999888779",
+      deviceId: "dev-promo-3",
+      clientIp: "203.0.113.10",
+    });
+    expect(sameIp.ok).toBe(true);
+    if (sameIp.ok) expect(sameIp.discountIdr).toBe(0);
+  });
+
+  it("menerapkan promo bundling hanya jika >= minSubtotal dan min. 2 varian produk berbeda", async () => {
+    const products = await db.listProducts();
+    const g500 = products.find((p) => p.weightGrams === 500);
+    const g1000 = products.find((p) => p.weightGrams === 1000);
+    if (!g500 || !g1000) throw new Error("Produk uji 500g dan 1kg tidak ditemukan");
+
+    const bundlingConfig = {
+      enabled: true,
+      minSubtotalIdr: 150_000,
+      percent: 10,
+      maxDiscountIdr: 20_000,
+    };
+
+    const base = {
+      customerName: "Pembeli Bundling",
+      customerPhone: "6281777666555",
+      email: "bundling@example.com",
+      address: "Jl. Raya No. 2",
+      city: "Jakarta Timur",
+      lat: -6.34,
+      lng: 106.88,
+      courier: "Grab" as const,
+      deliveryDate: "2026-06-13",
+      note: null,
+      now: new Date("2026-06-10T10:00:00Z"),
+      paymentTimeoutMinutes: 60,
+      bundlingConfig,
+    };
+
+    // Hanya 1 jenis gramasi walau subtotal >= 150rb -> tidak dapat promo
+    const singleType = await db.createOrder({
+      ...base,
+      code: "BND001",
+      items: [{ productId: g1000.id, qty: 3 }],
+    });
+    expect(singleType.ok).toBe(true);
+    if (singleType.ok) expect(singleType.discountIdr).toBe(0);
+
+    // 2 jenis gramasi berbeda dan subtotal >= 150rb -> dapat promo bundling
+    const validBundle = await db.createOrder({
+      ...base,
+      code: "BND002",
+      items: [
+        { productId: g500.id, qty: 2 },
+        { productId: g1000.id, qty: 2 },
+      ],
+    });
+    expect(validBundle.ok).toBe(true);
+    if (validBundle.ok) {
+      expect(validBundle.discountIdr).toBeGreaterThan(0);
+      expect(validBundle.promoLabel).toContain("Promo Bundling");
+    }
+  });
 });

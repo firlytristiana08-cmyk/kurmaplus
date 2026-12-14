@@ -13,10 +13,33 @@
 	// Keranjang disimpan di perangkat. Hidrasi harus menunggu browser, kalau
 	// tidak angka di ikon keranjang berbeda antara HTML server dan klien.
 	let siap = $state(false);
+	let sliderEl = $state<HTMLDivElement | null>(null);
+	let activeSlide = $state(0);
+	let sliderPaused = false;
+	const hasFirstPromo = $derived(Boolean(data.promo?.enabled));
+	const hasBundlingPromo = $derived(Boolean(data.bundlingPromo?.enabled));
+	const bannerCount = $derived((hasFirstPromo ? 1 : 0) + (hasBundlingPromo ? 1 : 0));
+
 	onMount(() => {
 		cart.hydrate();
 		siap = true;
+
+		if (bannerCount < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		const timer = setInterval(() => {
+			if (!sliderEl || sliderPaused) return;
+			const next = activeSlide === 0 ? 1 : 0;
+			const targetLeft = next === 0 ? 0 : sliderEl.scrollWidth - sliderEl.clientWidth;
+			sliderEl.scrollTo({ left: targetLeft, behavior: 'smooth' });
+		}, 5000);
+		return () => clearInterval(timer);
 	});
+
+	function onSliderScroll(): void {
+		if (!sliderEl) return;
+		const maxScroll = sliderEl.scrollWidth - sliderEl.clientWidth;
+		if (maxScroll <= 0) return;
+		activeSlide = sliderEl.scrollLeft > maxScroll / 2 ? 1 : 0;
+	}
 
 	// Varian yang stoknya 0 tetap ditampilkan (pembeli perlu tahu produknya
 	// ada), tetapi tombol "+" disembunyikan sama sekali — tombol abu-abu yang
@@ -46,9 +69,53 @@
 <Toast />
 
 <main class="wrap">
-	<section class="intro">
-		<h1>Kurma enak untuk tiap hari — dikirim ke seluruh Jabodetabek.</h1>
-	</section>
+	{#if bannerCount > 0}
+		<section class="promo-wrap" aria-label="Promo KURMAPLUS">
+			<div
+				class="promo-strip"
+				role="region"
+				aria-roledescription="carousel"
+				aria-label="Daftar promo"
+				bind:this={sliderEl}
+				onscroll={onSliderScroll}
+				onpointerdown={() => (sliderPaused = true)}
+				onpointerup={() => (sliderPaused = false)}
+				onpointercancel={() => (sliderPaused = false)}
+			>
+				{#if hasFirstPromo && data.promo}
+					<a class="promo-banner promo-first" href="#produk-katalog">
+						<div class="promo-copy">
+							<span class="promo-pill">Voucher Pemesan Pertama</span>
+							<h2>Diskon {data.promo.percent}% untuk pesanan pertamamu</h2>
+							<p>
+								Potongan hingga {formatRupiah(data.promo.maxDiscountIdr)} — klaim vouchernya di halaman checkout.
+							</p>
+						</div>
+					</a>
+				{/if}
+
+				{#if hasBundlingPromo && data.bundlingPromo}
+					<a class="promo-banner promo-bundle" href="#produk-katalog">
+						<div class="promo-copy">
+							<span class="promo-pill promo-pill-olive">Voucher Paket Bundling</span>
+							<h2>Campur 2+ varian, hemat {data.bundlingPromo.percent}%</h2>
+							<p>
+								Belanja min. {formatRupiah(data.bundlingPromo.minSubtotalIdr)} dengan minimal 2 varian produk berbeda, potongan s.d. {formatRupiah(data.bundlingPromo.maxDiscountIdr)}.
+							</p>
+						</div>
+					</a>
+				{/if}
+			</div>
+			{#if bannerCount > 1}
+				<div class="promo-dots" aria-hidden="true">
+					<span class="promo-dot" class:is-active={activeSlide === 0}></span>
+					<span class="promo-dot" class:is-active={activeSlide === 1}></span>
+				</div>
+			{/if}
+		</section>
+	{/if}
+
+	<h1 id="produk-katalog" class="katalog-heading">Pilih produk</h1>
 
 	<ul class="varian-list">
 		{#each data.kartu as kartu (kartu.productId)}
@@ -131,8 +198,145 @@
 <PageFooter />
 
 <style>
-	.intro {
-		padding: 1.25rem 0 0.25rem;
+	.promo-wrap {
+		margin-top: 1.125rem;
+	}
+
+	.promo-strip {
+		display: flex;
+		gap: 0.625rem;
+		overflow-x: auto;
+		scroll-snap-type: x mandatory;
+		scrollbar-width: none;
+		-webkit-overflow-scrolling: touch;
+	}
+
+	.promo-strip::-webkit-scrollbar {
+		display: none;
+	}
+
+	.promo-banner {
+		position: relative;
+		flex: 0 0 100%;
+		scroll-snap-align: start;
+		display: flex;
+		align-items: center;
+		min-height: 152px;
+		padding: 1.125rem 1.25rem;
+		border-radius: var(--radius-l);
+		border: 1px solid var(--sand);
+		overflow: hidden;
+		text-decoration: none;
+		color: var(--card);
+		background-size: cover;
+		background-position: right center;
+		background-color: var(--ink);
+		transition:
+			transform 150ms ease-out,
+			border-color 150ms ease-out;
+	}
+
+	.promo-dots {
+		display: flex;
+		justify-content: center;
+		gap: 0.375rem;
+		margin-top: 0.5rem;
+	}
+
+	.promo-dot {
+		width: 0.4375rem;
+		height: 0.4375rem;
+		border-radius: 999px;
+		background: var(--sand);
+		transition:
+			width 180ms ease-out,
+			background-color 180ms ease-out;
+	}
+
+	.promo-dot.is-active {
+		width: 1.25rem;
+		background: var(--rust);
+	}
+
+	.katalog-heading {
+		margin: 1rem 0 0.75rem;
+		font-size: 1.25rem;
+		line-height: 1.25;
+	}
+
+	.promo-banner::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: linear-gradient(
+			95deg,
+			rgba(36, 23, 16, 0.92) 0%,
+			rgba(36, 23, 16, 0.72) 55%,
+			rgba(36, 23, 16, 0.16) 100%
+		);
+	}
+
+	.promo-first {
+		background-image: url('/images/banner-promo-pertama.webp');
+	}
+
+	.promo-bundle {
+		background-image: url('/images/banner-promo-bundling.webp');
+	}
+
+	.promo-banner:hover {
+		border-color: var(--rust);
+	}
+
+	.promo-banner:active {
+		transform: scale(0.99);
+	}
+
+	.promo-banner:focus-visible {
+		outline: 2px solid var(--rust);
+		outline-offset: 2px;
+	}
+
+	.promo-copy {
+		position: relative;
+		z-index: 1;
+		max-width: 72%;
+		display: grid;
+		gap: 0.3125rem;
+	}
+
+	.promo-pill {
+		justify-self: start;
+		display: inline-block;
+		padding: 0.1875rem 0.5625rem;
+		border-radius: 999px;
+		background: var(--rust);
+		color: var(--card);
+		font-size: 0.6875rem;
+		font-weight: 800;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+
+	.promo-pill-olive {
+		background: var(--olive);
+	}
+
+	.promo-copy h2 {
+		margin: 0;
+		font-family: 'Young Serif', Georgia, serif;
+		font-size: 1.0625rem;
+		line-height: 1.25;
+		color: var(--card);
+		text-wrap: balance;
+	}
+
+	.promo-copy p {
+		margin: 0;
+		font-size: 0.8125rem;
+		line-height: 1.4;
+		color: var(--paper);
+		text-wrap: pretty;
 	}
 
 	/* Satu card per baris: foto kiri, teks tengah, tombol kanan. Pola ini

@@ -869,6 +869,13 @@ export const SETTING_KEYS = [
   "order_cutoff_time",
   "payment_timeout_minutes",
   "daily_capacity",
+  "first_order_promo_enabled",
+  "first_order_promo_percent",
+  "first_order_promo_max_idr",
+  "bundling_promo_enabled",
+  "bundling_promo_min_subtotal_idr",
+  "bundling_promo_percent",
+  "bundling_promo_max_idr",
 ] as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[number];
@@ -932,6 +939,23 @@ export function validateSettings(patch: Record<string, string>): string | null {
       case "payment_timeout_minutes":
       case "daily_capacity":
         if (!/^\d+$/.test(value) || Number(value) < 1) return `${key} harus bilangan bulat ≥ 1.`;
+        break;
+      case "first_order_promo_enabled":
+      case "bundling_promo_enabled":
+        if (value !== "0" && value !== "1") return "Status promo harus 0 atau 1.";
+        break;
+      case "first_order_promo_percent":
+      case "bundling_promo_percent": {
+        const pct = Number(value);
+        if (!Number.isInteger(pct) || pct < 1 || pct > 90) {
+          return "Persentase promo harus bilangan bulat 1–90.";
+        }
+        break;
+      }
+      case "first_order_promo_max_idr":
+      case "bundling_promo_min_subtotal_idr":
+      case "bundling_promo_max_idr":
+        if (!/^\d+$/.test(value)) return "Nominal promo harus bilangan bulat ≥ 0.";
         break;
       default:
         break;
@@ -1094,6 +1118,8 @@ export interface AdminOrderDetail extends AdminOrderLine {
   note: string | null;
   internalNote: string | null;
   subtotalIdr: number;
+  discountIdr: number;
+  promoLabel: string | null;
   expiresAt: string;
   paidAt: string | null;
   courierBookedAt: string | null;
@@ -1120,6 +1146,8 @@ export async function adminOrderDetail(code: string): Promise<AdminOrderDetail |
       note: string | null;
       internal_note: string | null;
       subtotal_idr: number;
+      discount_idr: number;
+      promo_label: string | null;
       expires_at: string;
       paid_at: string | null;
       courier_booked_at: string | null;
@@ -1164,6 +1192,8 @@ export async function adminOrderDetail(code: string): Promise<AdminOrderDetail |
     note: row.note,
     internalNote: row.internal_note,
     subtotalIdr: row.subtotal_idr,
+    discountIdr: row.discount_idr ?? 0,
+    promoLabel: row.promo_label ?? null,
     expiresAt: row.expires_at,
     paidAt: row.paid_at,
     courierBookedAt: row.courier_booked_at,

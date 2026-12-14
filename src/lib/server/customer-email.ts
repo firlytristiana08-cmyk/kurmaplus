@@ -81,6 +81,12 @@ export function buildOrderPaidEmail(
     "",
     "=== RINGKASAN PESANAN ===",
     textItems,
+    ...(order.discountIdr > 0
+      ? [
+          `Subtotal      : ${formatRupiah(order.subtotalIdr)}`,
+          `Promo         : -${formatRupiah(order.discountIdr)} (${order.promoLabel ?? "Promo Pemesan Pertama"})`,
+        ]
+      : []),
     `Total dibayar : ${totalLabel}`,
     `Kurir         : ${order.courier}`,
     `Jadwal kirim  : ${deliveryLabel}`,
@@ -133,6 +139,18 @@ export function buildOrderPaidEmail(
       <table style="width:100%;border-collapse:collapse;margin-bottom:14px;">
         <tbody>${htmlItems}</tbody>
         <tfoot>
+          ${
+            order.discountIdr > 0
+              ? `<tr>
+                  <td style="padding:8px 0 0;font-size:14px;color:#63574f;">Subtotal</td>
+                  <td style="padding:8px 0 0;font-size:14px;color:#63574f;text-align:right;white-space:nowrap;">${escapeHtml(formatRupiah(order.subtotalIdr))}</td>
+                </tr>
+                <tr>
+                  <td style="padding:4px 0 0;font-size:14px;color:#4a5a2b;font-weight:700;">${escapeHtml(order.promoLabel ?? "Promo Pemesan Pertama")}</td>
+                  <td style="padding:4px 0 0;font-size:14px;color:#4a5a2b;font-weight:700;text-align:right;white-space:nowrap;">-${escapeHtml(formatRupiah(order.discountIdr))}</td>
+                </tr>`
+              : ""
+          }
           <tr>
             <td style="padding:10px 0 0;font-size:15px;font-weight:700;">Total Dibayar</td>
             <td style="padding:10px 0 0;font-size:15px;font-weight:700;text-align:right;white-space:nowrap;">${escapeHtml(totalLabel)}</td>

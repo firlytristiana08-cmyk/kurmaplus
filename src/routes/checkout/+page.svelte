@@ -16,6 +16,7 @@
 	import DeliveryCalendar from '#lib/components/DeliveryCalendar.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import ProsesLoader from '#lib/components/ProsesLoader.svelte';
+	import { focusDialog } from '#lib/focus-dialog';
 	import { clearInvalid, handleInvalid } from '#lib/validation';
 	import type { CheckoutData } from './+page.server';
 
@@ -108,6 +109,336 @@
 	});
 
 	const subtotal = $derived(rows.reduce((sum, row) => sum + row.priceIdr * row.qty, 0));
+	let phonePromoOverride = $state<{ eligible: boolean; reason: string | null } | null>(null);
+	const promoActiveEligible = $derived(
+		phonePromoOverride ? phonePromoOverride.eligible : data.promo.eligible
+	);
+	let appliedVoucherId = $state('');
+	let voucherModalOpen = $state(false);
+	let voucherChoice = $state('');
+
+	interface VoucherCard {
+		id: string;
+		title: string;
+		desc: string;
+		percent: number;
+		tone: 'rust' | 'olive';
+		eligible: boolean;
+		savingIdr: number;
+		reasonText: string;
+	}
+
+	const rawFirstOrderSaving = $derived(
+		data.promo.enabled && subtotal > 0
+			? Math.min(
+					Math.floor((subtotal * data.promo.percent) / 100),
+					data.promo.maxDiscountIdr,
+					subtotal
+				)
+			: 0
+	);
+	let verifiedPhone = $state<string | null>(untrack(() => data.verifiedPhone));
+	let otpStep = $state<'idle' | 'sent'>('idle');
+	let otpCode = $state('');
+	let otpSending = $state(false);
+	let otpVerifying = $state(false);
+	let otpError = $state('');
+	let otpSuccess = $state('');
+	let otpPreviewCode = $state('');
+	let otpCooldown = $state(0);
+
+	function normalizeClientPhone(raw: string): string | null {
+		const digits = raw.replace(/[^\d]/g, '');
+		if (digits.startsWith('08') && digits.length >= 10 && digits.length <= 14) {
+			return `62${digits.slice(1)}`;
+		}
+		if (digits.startsWith('628') && digits.length >= 11 && digits.length <= 15) {
+			return digits;
+		}
+		if (digits.startsWith('8') && digits.length >= 9 && digits.length <= 13) {
+			return `62${digits}`;
+		}
+		return null;
+	}
+
+	const normalizedTypedPhone = $derived(normalizeClientPhone(phoneValue));
+	const isPhoneVerified = $derived(
+		Boolean(verifiedPhone && normalizedTypedPhone && verifiedPhone === normalizedTypedPhone)
+	);
+
+	const distinctProductCount = $derived(new Set(rows.map((r) => r.productId)).size);
+	const bundlingHasMultipleVariants = $derived(distinctProductCount >= 2);
+	const bundlingEligible = $derived(
+		data.bundlingPromo.enabled &&
+			bundlingHasMultipleVariants &&
+			subtotal >= data.bundlingPromo.minSubtotalIdr
+	);
+	const rawBundlingBaseSaving = $derived(
+		data.bundlingPromo.enabled && subtotal > 0
+			? Math.min(
+					Math.floor((subtotal * data.bundlingPromo.percent) / 100),
+					data.bundlingPromo.maxDiscountIdr,
+					subtotal
+				)
+			: 0
+	);
+	const allVouchers = $derived.by((): VoucherCard[] => {
+		const list: VoucherCard[] = [];
+		if (data.promo.enabled) {
+			const canClaimFirstOrder = promoActiveEligible && isPhoneVerified;
+			let reasonText = '';
+			if (!promoActiveEligible) {
+				reasonText = 'Sudah pernah dipakai di nomor WhatsApp atau perangkat ini.';
+			} else if (!isPhoneVerified) {
+				reasonText = 'Verifikasi nomor WhatsApp (OTP) di Langkah 1 untuk mengklaim voucher ini.';
+			}
+			list.push({
+				id: 'first_order',
+				title: 'Promo Pemesan Pertama',
+				desc: `Diskon ${data.promo.percent}% · Maks. ${formatRupiah(data.promo.maxDiscountIdr)}`,
+				percent: data.promo.percent,
+				tone: 'rust',
+				eligible: canClaimFirstOrder,
+				savingIdr: canClaimFirstOrder ? rawFirstOrderSaving : 0,
+				reasonText
+			});
+		}
+		if (data.bundlingPromo.enabled) {
+			let reasonText = '';
+			if (!bundlingEligible) {
+				if (!bundlingHasMultipleVariants) {
+					reasonText = `Pilih min. 2 varian produk berbeda & min. belanja ${formatRupiah(data.bundlingPromo.minSubtotalIdr)}.`;
+				} else {
+					const kurang = Math.max(0, data.bundlingPromo.minSubtotalIdr - subtotal);
+					reasonText = `Tambah belanja ${formatRupiah(kurang)} lagi (min. ${formatRupiah(data.bundlingPromo.minSubtotalIdr)}).`;
+				}
+			}
+			list.push({
+				id: 'bundling',
+				title: 'Promo Bundling',
+				desc: `Diskon ${data.bundlingPromo.percent}% · Maks. ${formatRupiah(data.bundlingPromo.maxDiscountIdr)} · Min. ${formatRupiah(data.bundlingPromo.minSubtotalIdr)}`,
+				percent: data.bundlingPromo.percent,
+				tone: 'olive',
+				eligible: bundlingEligible,
+				savingIdr: bundlingEligible ? rawBundlingBaseSaving : 0,
+				reasonText
+			});
+		}
+		return list;
+	});
+	const eligibleVouchers = $derived(allVouchers.filter((v) => v.eligible));
+	const activeVoucher = $derived(
+		eligibleVouchers.find((v) => v.id === appliedVoucherId) ?? null
+	);
+	const discountIdr = $derived(activeVoucher ? activeVoucher.savingIdr : 0);
+	const totalPayable = $derived(Math.max(0, subtotal - discountIdr));
+
+	$effect(() => {
+		if (appliedVoucherId === 'first_order' && (!promoActiveEligible || !isPhoneVerified)) {
+			appliedVoucherId = '';
+			saveDraft();
+		} else if (appliedVoucherId === 'bundling' && !bundlingEligible) {
+			appliedVoucherId = '';
+			saveDraft();
+		}
+	});
+
+	$effect(() => {
+		if (otpCooldown <= 0) return;
+		const timer = setTimeout(() => {
+			otpCooldown = Math.max(0, otpCooldown - 1);
+		}, 1000);
+		return () => clearTimeout(timer);
+	});
+
+	function applyCustomerProfile(
+		profile: NonNullable<typeof data.verifiedProfile>,
+		force = false
+	): boolean {
+		let filled = false;
+		if (force || !nameValue.trim()) {
+			nameValue = profile.customerName;
+			filled = true;
+		}
+		if (force || !phoneValue.trim()) {
+			phoneValue = profile.customerPhone;
+			filled = true;
+		}
+		if ((force || !emailValue.trim()) && profile.email) {
+			emailValue = profile.email;
+			filled = true;
+		}
+		if ((force || !addressValue.trim()) && profile.address) {
+			addressValue = profile.address;
+			filled = true;
+		}
+		if ((force || !cityValue.trim()) && profile.city) {
+			cityValue = profile.city;
+		}
+		if ((force || !noteValue.trim()) && profile.note) {
+			noteValue = profile.note;
+		}
+		if ((force || !pinSet) && profile.lat && profile.lng) {
+			latValue = String(profile.lat);
+			lngValue = String(profile.lng);
+			pinSet = true;
+			filled = true;
+		}
+		if (filled) saveDraft();
+		return filled;
+	}
+
+	async function sendWhatsAppOtp(): Promise<void> {
+		if (!normalizedTypedPhone || otpSending || otpCooldown > 0) return;
+		otpSending = true;
+		otpError = '';
+		otpSuccess = '';
+		try {
+			const res = await fetch('/api/otp/request', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ phone: phoneValue })
+			});
+			const payload = (await res.json()) as {
+				ok?: boolean;
+				message?: string;
+				previewMode?: boolean;
+				previewCode?: string;
+			};
+			if (!res.ok || !payload.ok) {
+				otpError = payload.message || 'Gagal mengirim kode OTP.';
+				return;
+			}
+			otpStep = 'sent';
+			otpCode = '';
+			otpCooldown = 60;
+			otpPreviewCode = payload.previewMode && payload.previewCode ? payload.previewCode : '';
+			otpSuccess = payload.previewMode
+				? 'Kode OTP pratinjau dibuat untuk pengujian lokal.'
+				: 'Kode OTP dikirim ke WhatsApp Anda.';
+		} catch {
+			otpError = 'Gagal terhubung ke server OTP.';
+		} finally {
+			otpSending = false;
+		}
+	}
+
+	async function confirmWhatsAppOtp(): Promise<void> {
+		const cleanOtp = otpCode.replace(/[^\d]/g, '');
+		if (cleanOtp.length < 4 || otpVerifying) return;
+		otpVerifying = true;
+		otpError = '';
+		otpSuccess = '';
+		try {
+			const res = await fetch('/api/otp/verify', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ phone: phoneValue, otp: cleanOtp })
+			});
+			const payload = (await res.json()) as {
+				ok?: boolean;
+				phone?: string;
+				message?: string;
+				profile?: NonNullable<typeof data.verifiedProfile> | null;
+				promoEligible?: boolean;
+				promoReason?: string | null;
+			};
+			if (!res.ok || !payload.ok || !payload.phone) {
+				otpError = payload.message || 'Kode OTP tidak cocok.';
+				return;
+			}
+			verifiedPhone = payload.phone;
+			otpStep = 'idle';
+			otpCode = '';
+			otpPreviewCode = '';
+			if (typeof payload.promoEligible === 'boolean') {
+				phonePromoOverride = {
+					eligible: payload.promoEligible,
+					reason: payload.promoReason ?? null
+				};
+			}
+			if (payload.profile) {
+				applyCustomerProfile(payload.profile, true);
+				otpSuccess = 'WhatsApp terverifikasi — data pesanan terakhir otomatis diisi.';
+			} else {
+				otpSuccess = 'Nomor WhatsApp berhasil diverifikasi.';
+			}
+		} catch {
+			otpError = 'Gagal memverifikasi kode OTP.';
+		} finally {
+			otpVerifying = false;
+		}
+	}
+
+	async function resetVerifiedPhone(): Promise<void> {
+		await fetch('/api/otp/session', { method: 'DELETE' }).catch(() => {});
+		verifiedPhone = null;
+		otpStep = 'idle';
+		otpCode = '';
+		otpError = '';
+		otpSuccess = '';
+		otpPreviewCode = '';
+	}
+
+	$effect(() => {
+		if (!voucherModalOpen) return;
+		const prevOverflow = document.body.style.overflow;
+		document.body.style.overflow = 'hidden';
+		return () => {
+			document.body.style.overflow = prevOverflow;
+		};
+	});
+
+	function openVoucherModal(): void {
+		voucherChoice = appliedVoucherId || (eligibleVouchers[0]?.id ?? '');
+		voucherModalOpen = true;
+	}
+
+	function closeVoucherModal(): void {
+		voucherModalOpen = false;
+	}
+
+	function applySelectedVoucher(): void {
+		appliedVoucherId = voucherChoice;
+		voucherModalOpen = false;
+		saveDraft();
+	}
+
+	function removeVoucher(): void {
+		appliedVoucherId = '';
+		voucherChoice = '';
+		voucherModalOpen = false;
+		saveDraft();
+	}
+
+	$effect(() => {
+		if (!data.promo.enabled) return;
+		const trimmed = phoneValue.trim();
+		if (trimmed.length < 8) {
+			phonePromoOverride = null;
+			return;
+		}
+		const controller = new AbortController();
+		const timer = setTimeout(async () => {
+			try {
+				const res = await fetch(`/api/promo-check?phone=${encodeURIComponent(trimmed)}`, {
+					signal: controller.signal
+				});
+				if (!res.ok) return;
+				const payload = (await res.json()) as { eligible?: boolean; reason?: string };
+				phonePromoOverride = {
+					eligible: Boolean(payload.eligible),
+					reason: payload.reason ?? null
+				};
+			} catch {
+				/* abaikan jika dibatalkan */
+			}
+		}, 350);
+		return () => {
+			clearTimeout(timer);
+			controller.abort();
+		};
+	});
 	const itemsJson = $derived(JSON.stringify(rows.map((row) => ({ productId: row.productId, qty: row.qty }))));
 
 	const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -137,6 +468,7 @@
 		lat: string;
 		lng: string;
 		pin: boolean;
+		voucher?: string;
 		savedAt: number;
 	};
 
@@ -157,6 +489,7 @@
 			lat: latValue,
 			lng: lngValue,
 			pin: pinSet,
+			voucher: appliedVoucherId,
 			savedAt: Date.now()
 		};
 	}
@@ -177,6 +510,11 @@
 		latValue = draft.lat;
 		lngValue = draft.lng;
 		pinSet = draft.pin && Boolean(draft.lat && draft.lng);
+		appliedVoucherId =
+			(draft.voucher === 'first_order' && data.promo.enabled && data.promo.eligible) ||
+			(draft.voucher === 'bundling' && data.bundlingPromo.enabled)
+				? draft.voucher
+				: '';
 		return true;
 	}
 
@@ -227,6 +565,11 @@
 			clearDraft();
 		} else {
 			restoreDraft();
+			untrack(() => {
+				if (data.verifiedProfile && !nameValue.trim() && !addressValue.trim()) {
+					applyCustomerProfile(data.verifiedProfile, false);
+				}
+			});
 		}
 		untrack(() => {
 			if (kontakLengkap) {
@@ -573,6 +916,70 @@
 						bind:value={phoneValue}
 					/>
 				</div>
+				<div class="wa-otp-box">
+					{#if isPhoneVerified}
+						<div class="wa-otp-verified">
+							<span class="badge badge-ok">WhatsApp terverifikasi</span>
+							<button type="button" class="wa-otp-link" onclick={resetVerifiedPhone}>
+								Ganti nomor
+							</button>
+						</div>
+					{:else if otpStep === 'sent'}
+						<p class="wa-otp-hint">Masukkan kode OTP dari WhatsApp Anda:</p>
+						<div class="wa-otp-row">
+							<label class="sr-only" for="otpCodeInput">Kode OTP WhatsApp</label>
+							<input
+								id="otpCodeInput"
+								type="text"
+								inputmode="numeric"
+								autocomplete="one-time-code"
+								maxlength="6"
+								placeholder="Kode OTP (6 digit)"
+								bind:value={otpCode}
+							/>
+							<button
+								type="button"
+								class="btn-otp"
+								disabled={otpVerifying || otpCode.replace(/[^\d]/g, '').length < 4}
+								onclick={confirmWhatsAppOtp}
+							>
+								{otpVerifying ? 'Cek…' : 'Verifikasi'}
+							</button>
+						</div>
+						<div class="wa-otp-meta">
+							<button
+								type="button"
+								class="wa-otp-link"
+								disabled={otpSending || otpCooldown > 0}
+								onclick={sendWhatsAppOtp}
+							>
+								{otpCooldown > 0 ? `Kirim ulang (${otpCooldown}d)` : 'Kirim ulang OTP'}
+							</button>
+							{#if otpPreviewCode}
+								<span class="wa-otp-preview">Pratinjau lokal: <strong>{otpPreviewCode}</strong></span>
+							{/if}
+						</div>
+					{:else}
+						<div class="wa-otp-idle">
+							<span class="wa-otp-hint">
+								Verifikasi WhatsApp untuk isi otomatis data lama &amp; klaim promo pengguna pertama.
+							</span>
+							<button
+								type="button"
+								class="btn-otp-outline"
+								disabled={!normalizedTypedPhone || otpSending}
+								onclick={sendWhatsAppOtp}
+							>
+								{otpSending ? 'Mengirim…' : 'Kirim OTP'}
+							</button>
+						</div>
+					{/if}
+					{#if otpError}
+						<p class="wa-otp-msg is-err" role="alert">{otpError}</p>
+					{:else if otpSuccess}
+						<p class="wa-otp-msg is-ok">{otpSuccess}</p>
+					{/if}
+				</div>
 				<div class="field">
 					<label class="sr-only" for="email">Email</label>
 					<input
@@ -712,8 +1119,47 @@
 
 			<hr class="divider" />
 
+			<section aria-labelledby="voucher-heading">
+				<h2 id="voucher-heading" class="step-h2"><span class="step-num">5</span>Voucher promo</h2>
+				<input type="hidden" name="applyVoucher" value={appliedVoucherId} />
+				<button
+					type="button"
+					class="voucher-trigger"
+					class:is-applied={discountIdr > 0}
+					onclick={openVoucherModal}
+				>
+					<svg class="voucher-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+						<path d="M21 10V6c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v4c1.1 0 2 .9 2 2s-.9 2-2 2v4c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-4c-1.1 0-2-.9-2-2s.9-2 2-2zm-9 6c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4z" />
+					</svg>
+					<span class="voucher-main">
+						{#if activeVoucher && discountIdr > 0}
+							<span class="voucher-title">{activeVoucher.title}</span>
+							<span class="voucher-sub">Hemat {formatRupiah(discountIdr)} · Ketuk untuk ubah</span>
+						{:else if eligibleVouchers.length > 0}
+							<span class="voucher-title">Klaim voucher promo</span>
+							<span class="voucher-sub">{eligibleVouchers.length} voucher siap dipakai</span>
+						{:else if allVouchers.length > 0}
+							<span class="voucher-title">Klaim voucher promo</span>
+							<span class="voucher-sub">{allVouchers.length} promo tersedia · Ketuk untuk lihat syarat</span>
+						{:else}
+							<span class="voucher-title">Klaim voucher promo</span>
+							<span class="voucher-sub">Belum ada voucher promo yang aktif</span>
+						{/if}
+					</span>
+					{#if discountIdr > 0}
+						<span class="badge badge-ok">Dipakai</span>
+					{:else if eligibleVouchers.length > 0}
+						<span class="badge badge-avail">Pilih</span>
+					{:else}
+						<svg class="voucher-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+					{/if}
+				</button>
+			</section>
+
+			<hr class="divider" />
+
 			<section aria-labelledby="ringkasan-heading">
-				<h2 id="ringkasan-heading" class="step-h2"><span class="step-num">5</span>Ringkasan</h2>
+				<h2 id="ringkasan-heading" class="step-h2"><span class="step-num">6</span>Ringkasan</h2>
 				<ul class="summary-list">
 					{#each rows as row (row.productId)}
 						<li>
@@ -722,9 +1168,19 @@
 						</li>
 					{/each}
 				</ul>
+				{#if activeVoucher && discountIdr > 0}
+					<div class="subtotal-row">
+						<span>Subtotal</span>
+						<span class="tabular">{formatRupiah(subtotal)}</span>
+					</div>
+					<div class="promo-row">
+						<span>{activeVoucher.title} ({activeVoucher.desc})</span>
+						<span class="tabular">-{formatRupiah(discountIdr)}</span>
+					</div>
+				{/if}
 				<div class="total-row">
 					<span>Total</span>
-					<strong class="tabular">{formatRupiah(subtotal)}</strong>
+					<strong class="tabular">{formatRupiah(totalPayable)}</strong>
 				</div>
 			</section>
 
@@ -741,13 +1197,92 @@
 				form="form-checkout"
 				class="btn"
 				disabled={!data.storeOpen || loading} aria-busy={loading}>
-				{data.storeOpen ? `Bayar ${formatRupiah(subtotal)} dengan QRIS` : 'Toko sedang tutup'}
+				{data.storeOpen ? `Bayar ${formatRupiah(totalPayable)} dengan QRIS` : 'Toko sedang tutup'}
 			</button>
 		</div>
 	</div>
 {/if}
 
 <ProsesLoader show={loading} />
+
+{#if voucherModalOpen}
+	<div
+		class="modal-backdrop"
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="voucher-modal-title"
+		tabindex="-1"
+		use:focusDialog
+		onclick={closeVoucherModal}
+		onkeydown={(event) => event.key === 'Escape' && closeVoucherModal()}
+	>
+		<div class="voucher-modal" role="presentation" onclick={(e) => e.stopPropagation()}>
+			<h2 id="voucher-modal-title">Voucher promo</h2>
+			{#if allVouchers.length === 0}
+				<p class="info-box">Belum ada voucher promo yang aktif saat ini.</p>
+				<button type="button" class="btn btn-secondary" onclick={closeVoucherModal}>Tutup</button>
+			{:else}
+				<p class="muted">Pilih maksimal 1 voucher promo untuk pesanan ini.</p>
+				<div class="voucher-list" role="radiogroup" aria-labelledby="voucher-modal-title">
+					{#each allVouchers as voucher (voucher.id)}
+						<label
+							class="voucher-option"
+							class:is-picked={voucher.eligible && voucherChoice === voucher.id}
+							class:is-disabled={!voucher.eligible}
+						>
+							<span
+								class="voucher-stub"
+								class:tone-olive={voucher.tone === 'olive'}
+								aria-hidden="true"
+							>
+								<span class="voucher-stub-pct">{voucher.percent}%</span>
+								<span class="voucher-stub-tag">DISKON</span>
+							</span>
+							<span class="voucher-option-body">
+								<span class="voucher-option-top">
+									<strong>{voucher.title}</strong>
+									<span
+										class="voucher-chip"
+										class:is-ready={voucher.eligible}
+									>
+										{voucher.eligible ? 'Siap dipakai' : 'Belum memenuhi syarat'}
+									</span>
+								</span>
+								<span class="voucher-desc">{voucher.desc}</span>
+								{#if voucher.eligible}
+									<span class="voucher-saving">Hemat {formatRupiah(voucher.savingIdr)}</span>
+								{:else}
+									<span class="voucher-reason">{voucher.reasonText}</span>
+								{/if}
+							</span>
+							<input
+								type="radio"
+								name="voucherPick"
+								value={voucher.id}
+								disabled={!voucher.eligible}
+								bind:group={voucherChoice}
+							/>
+						</label>
+					{/each}
+				</div>
+				<div class="voucher-modal-actions">
+					{#if appliedVoucherId}
+						<button type="button" class="btn btn-secondary" onclick={removeVoucher}>Lepas voucher</button>
+					{:else}
+						<button type="button" class="btn btn-secondary" onclick={closeVoucherModal}>
+							{eligibleVouchers.length === 0 ? 'Tutup' : 'Batal'}
+						</button>
+					{/if}
+					{#if eligibleVouchers.length > 0}
+						<button type="button" class="btn" disabled={!voucherChoice} onclick={applySelectedVoucher}>
+							Pakai voucher
+						</button>
+					{/if}
+				</div>
+			{/if}
+		</div>
+	</div>
+{/if}
 
 <PageFooter />
 
@@ -936,6 +1471,25 @@
 		padding: 0.375rem 0;
 	}
 
+	.subtotal-row,
+	.promo-row {
+		display: flex;
+		justify-content: space-between;
+		gap: 1rem;
+		padding: 0.25rem 0;
+		font-size: 0.9375rem;
+	}
+
+	.subtotal-row {
+		border-top: 1px solid var(--sand);
+		padding-top: 0.5rem;
+	}
+
+	.promo-row {
+		color: var(--olive);
+		font-weight: 700;
+	}
+
 	.total-row {
 		display: flex;
 		justify-content: space-between;
@@ -949,5 +1503,341 @@
 		display: grid;
 		gap: 0.625rem;
 		margin-top: 0.75rem;
+	}
+
+	.voucher-trigger {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		width: 100%;
+		min-height: 54px;
+		padding: 0.75rem 0.875rem;
+		border: 1.5px solid var(--sand);
+		border-radius: var(--radius-m);
+		background: var(--card);
+		color: var(--ink);
+		font-family: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.voucher-trigger.is-applied {
+		border-color: var(--olive);
+		background: color-mix(in srgb, var(--olive) 8%, var(--card));
+	}
+
+	.voucher-icon {
+		width: 1.375rem;
+		height: 1.375rem;
+		flex: none;
+		color: var(--rust);
+	}
+
+	.voucher-trigger.is-applied .voucher-icon {
+		color: var(--olive);
+	}
+
+	.voucher-main {
+		flex: 1;
+		display: grid;
+		gap: 0.125rem;
+	}
+
+	.voucher-title {
+		font-size: 0.9375rem;
+		font-weight: 700;
+	}
+
+	.voucher-sub {
+		font-size: 0.8125rem;
+		color: var(--redup);
+	}
+
+	.voucher-arrow {
+		width: 1.25rem;
+		height: 1.25rem;
+		flex: none;
+		color: var(--redup);
+	}
+
+	.badge-avail {
+		background: color-mix(in srgb, var(--rust) 12%, var(--card));
+		color: var(--rust);
+	}
+
+	.modal-backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 90;
+		background: color-mix(in srgb, var(--ink) 55%, transparent);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 1.25rem;
+	}
+
+	.voucher-modal {
+		width: 100%;
+		max-width: 27rem;
+		max-height: 90dvh;
+		overflow-y: auto;
+		background: var(--card);
+		border-radius: var(--radius-m);
+		padding: 1.25rem;
+		display: grid;
+		gap: 0.875rem;
+		box-shadow: 0 18px 42px color-mix(in srgb, var(--ink) 22%, transparent);
+	}
+
+	.voucher-modal h2 {
+		margin: 0;
+		font-size: 1.125rem;
+	}
+
+	.voucher-list {
+		display: grid;
+		gap: 0.75rem;
+	}
+
+	.voucher-option {
+		position: relative;
+		display: grid;
+		grid-template-columns: 4.25rem 1fr auto;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 0.75rem;
+		border: 1.5px solid var(--sand);
+		border-radius: var(--radius-m);
+		background: linear-gradient(135deg, var(--card) 0%, var(--paper) 100%);
+		cursor: pointer;
+		transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+	}
+
+	.voucher-option:not(.is-disabled):hover {
+		border-color: color-mix(in srgb, var(--olive) 55%, var(--sand));
+	}
+
+	.voucher-option.is-picked {
+		border-color: var(--olive);
+		background: color-mix(in srgb, var(--olive) 8%, var(--card));
+		box-shadow: 0 6px 16px color-mix(in srgb, var(--olive) 14%, transparent);
+	}
+
+	.voucher-option.is-disabled {
+		opacity: 0.72;
+		cursor: not-allowed;
+		background: var(--paper);
+	}
+
+	.voucher-stub {
+		position: relative;
+		width: 4.25rem;
+		height: 4.25rem;
+		border-radius: calc(var(--radius-m) - 4px);
+		display: grid;
+		place-content: center;
+		text-align: center;
+		color: #fffaf3;
+		background:
+			radial-gradient(circle at 85% 15%, rgba(255, 255, 255, 0.24), transparent 55%),
+			linear-gradient(145deg, var(--rust) 0%, color-mix(in srgb, var(--rust) 76%, #2f1b0c) 100%);
+		border-right: 2px dashed rgba(255, 250, 243, 0.55);
+		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+	}
+
+	.voucher-stub.tone-olive {
+		background:
+			radial-gradient(circle at 85% 15%, rgba(255, 255, 255, 0.24), transparent 55%),
+			linear-gradient(145deg, var(--olive) 0%, color-mix(in srgb, var(--olive) 72%, #1d2610) 100%);
+	}
+
+	.voucher-option.is-disabled .voucher-stub {
+		filter: grayscale(0.45);
+	}
+
+	.voucher-stub-pct {
+		font-size: 1.25rem;
+		font-weight: 800;
+		line-height: 1;
+		letter-spacing: -0.02em;
+	}
+
+	.voucher-stub-tag {
+		font-size: 0.5625rem;
+		font-weight: 700;
+		letter-spacing: 0.1em;
+		margin-top: 0.2rem;
+		opacity: 0.92;
+	}
+
+	.voucher-option input {
+		width: 1.125rem;
+		height: 1.125rem;
+		margin: 0;
+		accent-color: var(--olive);
+		cursor: inherit;
+	}
+
+	.voucher-option-body {
+		display: grid;
+		gap: 0.25rem;
+		min-width: 0;
+	}
+
+	.voucher-option-top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.375rem;
+	}
+
+	.voucher-option-top strong {
+		font-size: 0.9375rem;
+		line-height: 1.25;
+	}
+
+	.voucher-chip {
+		display: inline-flex;
+		align-items: center;
+		padding: 0.125rem 0.45rem;
+		border-radius: 999px;
+		font-size: 0.6875rem;
+		font-weight: 700;
+		background: color-mix(in srgb, var(--sand) 65%, var(--paper));
+		color: var(--redup);
+	}
+
+	.voucher-chip.is-ready {
+		background: color-mix(in srgb, var(--olive) 14%, var(--card));
+		color: var(--olive);
+	}
+
+	.voucher-desc {
+		font-size: 0.8125rem;
+		color: var(--redup);
+		line-height: 1.35;
+	}
+
+	.voucher-saving {
+		font-size: 0.8125rem;
+		font-weight: 700;
+		color: var(--olive);
+	}
+
+	.voucher-reason {
+		font-size: 0.75rem;
+		color: var(--rust);
+		line-height: 1.35;
+	}
+
+	.voucher-modal-actions {
+		display: flex;
+		gap: 0.625rem;
+	}
+
+	.voucher-modal-actions > * {
+		flex: 1;
+	}
+
+	.wa-otp-box {
+		display: grid;
+		gap: 0.5rem;
+		padding: 0.75rem;
+		border: 1px dashed var(--sand);
+		border-radius: var(--radius-m);
+		background: var(--paper);
+	}
+
+	.wa-otp-verified,
+	.wa-otp-idle,
+	.wa-otp-meta {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.625rem;
+		flex-wrap: wrap;
+	}
+
+	.wa-otp-row {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: 0.5rem;
+	}
+
+	.wa-otp-hint {
+		margin: 0;
+		flex: 1;
+		min-width: 11rem;
+		font-size: 0.8125rem;
+		color: var(--redup);
+		line-height: 1.35;
+	}
+
+	.btn-otp,
+	.btn-otp-outline {
+		min-height: 40px;
+		padding: 0 0.875rem;
+		border-radius: var(--radius-m);
+		font-family: inherit;
+		font-size: 0.8125rem;
+		font-weight: 700;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+
+	.btn-otp {
+		border: none;
+		background: var(--olive);
+		color: #fffaf3;
+	}
+
+	.btn-otp-outline {
+		border: 1.5px solid var(--olive);
+		background: var(--card);
+		color: var(--olive);
+	}
+
+	.btn-otp:disabled,
+	.btn-otp-outline:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+
+	.wa-otp-link {
+		padding: 0;
+		border: none;
+		background: none;
+		color: var(--rust);
+		font-family: inherit;
+		font-size: 0.8125rem;
+		font-weight: 700;
+		cursor: pointer;
+		text-decoration: underline;
+	}
+
+	.wa-otp-link:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+		text-decoration: none;
+	}
+
+	.wa-otp-preview {
+		font-size: 0.75rem;
+		color: var(--olive);
+	}
+
+	.wa-otp-msg {
+		margin: 0;
+		font-size: 0.8125rem;
+	}
+
+	.wa-otp-msg.is-err {
+		color: var(--rust);
+		font-weight: 600;
+	}
+
+	.wa-otp-msg.is-ok {
+		color: var(--olive);
+		font-weight: 600;
 	}
 </style>

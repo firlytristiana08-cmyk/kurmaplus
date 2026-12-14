@@ -84,6 +84,87 @@
 		</div>
 
 		<div class="surface">
+			<h2 class="card-title">Promo pemesan pertama</h2>
+			<p class="muted">
+				Berlaku 1× per nomor WhatsApp, perangkat (cookie), dan batas IP 24 jam. Kosongkan atau isi
+				<code>0</code> pada batas maksimal bila promo belum ingin aktif.
+			</p>
+			<div class="field">
+				<label for="first_order_promo_enabled">Status promo</label>
+				<select id="first_order_promo_enabled" name="first_order_promo_enabled">
+					<option value="0" selected={s.first_order_promo_enabled !== '1'}>Nonaktif</option>
+					<option value="1" selected={s.first_order_promo_enabled === '1'}>Aktif — bisa diklaim di checkout</option>
+				</select>
+			</div>
+			<div class="field">
+				<label for="first_order_promo_percent">Persentase diskon (%)</label>
+				<input
+					id="first_order_promo_percent"
+					name="first_order_promo_percent"
+					type="text"
+					inputmode="numeric"
+					value={s.first_order_promo_percent ?? '50'}
+				/>
+			</div>
+			<div class="field">
+				<label for="first_order_promo_max_idr">Batas potongan maksimal (Rp)</label>
+				<input
+					id="first_order_promo_max_idr"
+					name="first_order_promo_max_idr"
+					type="text"
+					inputmode="numeric"
+					value={s.first_order_promo_max_idr ?? '0'}
+				/>
+			</div>
+		</div>
+
+		<div class="surface">
+			<h2 class="card-title">Promo bundling</h2>
+			<p class="muted">
+				Berlaku jika minimal belanja terpenuhi dan keranjang berisi minimal 2 varian produk berbeda
+				(boleh beda jenis kurma atau beda gramasi). Isi <code>0</code> pada batas maksimal bila
+				promo belum ingin aktif.
+			</p>
+			<div class="field">
+				<label for="bundling_promo_enabled">Status promo</label>
+				<select id="bundling_promo_enabled" name="bundling_promo_enabled">
+					<option value="0" selected={s.bundling_promo_enabled !== '1'}>Nonaktif</option>
+					<option value="1" selected={s.bundling_promo_enabled === '1'}>Aktif — bisa diklaim di checkout</option>
+				</select>
+			</div>
+			<div class="field">
+				<label for="bundling_promo_min_subtotal_idr">Minimal belanja (Rp)</label>
+				<input
+					id="bundling_promo_min_subtotal_idr"
+					name="bundling_promo_min_subtotal_idr"
+					type="text"
+					inputmode="numeric"
+					value={s.bundling_promo_min_subtotal_idr ?? '150000'}
+				/>
+			</div>
+			<div class="field">
+				<label for="bundling_promo_percent">Persentase diskon (%)</label>
+				<input
+					id="bundling_promo_percent"
+					name="bundling_promo_percent"
+					type="text"
+					inputmode="numeric"
+					value={s.bundling_promo_percent ?? '10'}
+				/>
+			</div>
+			<div class="field">
+				<label for="bundling_promo_max_idr">Batas potongan maksimal (Rp)</label>
+				<input
+					id="bundling_promo_max_idr"
+					name="bundling_promo_max_idr"
+					type="text"
+					inputmode="numeric"
+					value={s.bundling_promo_max_idr ?? '0'}
+				/>
+			</div>
+		</div>
+
+		<div class="surface">
 			<h2 class="card-title">Templat pesan WhatsApp</h2>
 			<p class="muted">
 				Tersedia variabel <code>{'{kode}'}</code>, <code>{'{nama}'}</code>, <code>{'{tanggal}'}</code>,
