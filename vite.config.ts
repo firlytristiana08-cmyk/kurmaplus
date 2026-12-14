@@ -202,6 +202,9 @@ export default defineConfig(({ command }) => {
         adapter: useCloudflare ? adapterCloudflare() : adapterAuto(),
       }),
     ],
+    build: {
+      target: "safari15",
+    },
     server: {
       // Pratinjau diakses lewat host proksi, bukan localhost.
       host: true,

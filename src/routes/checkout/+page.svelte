@@ -1326,6 +1326,7 @@
 	.choice-on {
 		border-color: var(--rust);
 		background: #f9efe8;
+		background: #f9f2ec;
 		background: color-mix(in srgb, var(--rust) 7%, var(--card));
 	}
 
@@ -1493,6 +1494,7 @@
 
 	.voucher-trigger.is-applied {
 		border-color: var(--olive);
+		background: #f1f2ea;
 		background: color-mix(in srgb, var(--olive) 8%, var(--card));
 	}
 
@@ -1531,6 +1533,7 @@
 	}
 
 	.badge-avail {
+		background: #f5e5dc;
 		background: color-mix(in srgb, var(--rust) 12%, var(--card));
 		color: var(--rust);
 	}
@@ -1539,6 +1542,7 @@
 		position: fixed;
 		inset: 0;
 		z-index: 90;
+		background: rgba(36, 23, 16, 0.55);
 		background: color-mix(in srgb, var(--ink) 55%, transparent);
 		display: flex;
 		align-items: center;
@@ -1549,6 +1553,7 @@
 	.voucher-modal {
 		width: 100%;
 		max-width: 27rem;
+		max-height: 90vh;
 		max-height: 90dvh;
 		overflow-y: auto;
 		background: var(--card);
@@ -1556,7 +1561,7 @@
 		padding: 1.25rem;
 		display: grid;
 		gap: 0.875rem;
-		box-shadow: 0 18px 42px color-mix(in srgb, var(--ink) 22%, transparent);
+		box-shadow: 0 18px 42px rgba(36, 23, 16, 0.22);
 	}
 
 	.voucher-modal h2 {
@@ -1584,13 +1589,15 @@
 	}
 
 	.voucher-option:not(.is-disabled):hover {
+		border-color: #93946c;
 		border-color: color-mix(in srgb, var(--olive) 55%, var(--sand));
 	}
 
 	.voucher-option.is-picked {
 		border-color: var(--olive);
+		background: #f1f2ea;
 		background: color-mix(in srgb, var(--olive) 8%, var(--card));
-		box-shadow: 0 6px 16px color-mix(in srgb, var(--olive) 14%, transparent);
+		box-shadow: 0 6px 16px rgba(74, 90, 43, 0.14);
 	}
 
 	.voucher-option.is-disabled {
@@ -1610,7 +1617,7 @@
 		color: #fffaf3;
 		background:
 			radial-gradient(circle at 85% 15%, rgba(255, 255, 255, 0.24), transparent 55%),
-			linear-gradient(145deg, var(--rust) 0%, color-mix(in srgb, var(--rust) 76%, #2f1b0c) 100%);
+			linear-gradient(145deg, var(--rust) 0%, #8d300f 100%);
 		border-right: 2px dashed rgba(255, 250, 243, 0.55);
 		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
 	}
@@ -1618,7 +1625,7 @@
 	.voucher-stub.tone-olive {
 		background:
 			radial-gradient(circle at 85% 15%, rgba(255, 255, 255, 0.24), transparent 55%),
-			linear-gradient(145deg, var(--olive) 0%, color-mix(in srgb, var(--olive) 72%, #1d2610) 100%);
+			linear-gradient(145deg, var(--olive) 0%, #3d4b24 100%);
 	}
 
 	.voucher-option.is-disabled .voucher-stub {
@@ -1673,11 +1680,13 @@
 		border-radius: 999px;
 		font-size: 0.6875rem;
 		font-weight: 700;
+		background: #ece0cd;
 		background: color-mix(in srgb, var(--sand) 65%, var(--paper));
 		color: var(--redup);
 	}
 
 	.voucher-chip.is-ready {
+		background: #e6e7db;
 		background: color-mix(in srgb, var(--olive) 14%, var(--card));
 		color: var(--olive);
 	}

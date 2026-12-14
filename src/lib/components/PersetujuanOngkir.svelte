@@ -105,6 +105,7 @@
 	.modal-kotak {
 		width: 100%;
 		max-width: 22rem;
+		max-height: calc(100vh - 2.5rem);
 		max-height: calc(100dvh - 2.5rem);
 		overflow-y: auto;
 		background: var(--card);

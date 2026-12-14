@@ -85,10 +85,17 @@
 				{#if hasFirstPromo && data.promo}
 					<a class="promo-banner promo-first" href="#produk-katalog">
 						<div class="promo-copy">
-							<span class="promo-pill">Voucher Pemesan Pertama</span>
-							<h2>Diskon {data.promo.percent}% untuk pesanan pertamamu</h2>
+							<div class="promo-top">
+								<span class="promo-pill">Pemesan Pertama</span>
+								<span class="promo-cta">Klaim di Checkout →</span>
+							</div>
+							<div class="promo-hero-line">
+								<span class="promo-big-pct">{data.promo.percent}%</span>
+								<span class="promo-big-label">DISKON</span>
+							</div>
+							<h2>Pesanan pertamamu jadi lebih hemat</h2>
 							<p>
-								Potongan hingga {formatRupiah(data.promo.maxDiscountIdr)} — klaim vouchernya di halaman checkout.
+								Potongan s.d. <strong>{formatRupiah(data.promo.maxDiscountIdr)}</strong> · Verifikasi OTP email
 							</p>
 						</div>
 					</a>
@@ -97,10 +104,17 @@
 				{#if hasBundlingPromo && data.bundlingPromo}
 					<a class="promo-banner promo-bundle" href="#produk-katalog">
 						<div class="promo-copy">
-							<span class="promo-pill promo-pill-olive">Voucher Paket Bundling</span>
-							<h2>Campur 2+ varian, hemat {data.bundlingPromo.percent}%</h2>
+							<div class="promo-top">
+								<span class="promo-pill promo-pill-olive">Paket Bundling</span>
+								<span class="promo-cta">Klaim di Checkout →</span>
+							</div>
+							<div class="promo-hero-line">
+								<span class="promo-big-pct">{data.bundlingPromo.percent}%</span>
+								<span class="promo-big-label">HEMAT</span>
+							</div>
+							<h2>Campur 2+ varian kurma pilihan</h2>
 							<p>
-								Belanja min. {formatRupiah(data.bundlingPromo.minSubtotalIdr)} dengan minimal 2 varian produk berbeda, potongan s.d. {formatRupiah(data.bundlingPromo.maxDiscountIdr)}.
+								Min. belanja <strong>{formatRupiah(data.bundlingPromo.minSubtotalIdr)}</strong> · Potongan s.d. <strong>{formatRupiah(data.bundlingPromo.maxDiscountIdr)}</strong>
 							</p>
 						</div>
 					</a>
@@ -221,26 +235,41 @@
 		scroll-snap-align: start;
 		display: flex;
 		align-items: center;
-		min-height: 152px;
-		padding: 1.125rem 1.25rem;
-		border-radius: var(--radius-l);
-		border: 1px solid var(--sand);
+		min-height: 168px;
+		padding: 1.125rem 1.375rem;
+		border-radius: 18px;
+		border: 1px solid rgba(255, 250, 242, 0.25);
 		overflow: hidden;
 		text-decoration: none;
-		color: var(--card);
+		color: #fffaf2;
 		background-size: cover;
 		background-position: right center;
 		background-color: var(--ink);
+		box-shadow:
+			0 10px 26px rgba(36, 23, 16, 0.14),
+			inset 0 1px 0 rgba(255, 255, 255, 0.2);
 		transition:
-			transform 150ms ease-out,
-			border-color 150ms ease-out;
+			transform 180ms ease-out,
+			box-shadow 180ms ease-out,
+			border-color 180ms ease-out;
+	}
+
+	/* Efek sobekan tiket kupon halus di sisi kiri & kanan banner */
+	.promo-banner::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		background:
+			radial-gradient(circle 8px at 0 50%, var(--paper) 98%, transparent 100%),
+			radial-gradient(circle 8px at 100% 50%, var(--paper) 98%, transparent 100%);
 	}
 
 	.promo-dots {
 		display: flex;
 		justify-content: center;
 		gap: 0.375rem;
-		margin-top: 0.5rem;
+		margin-top: 0.625rem;
 	}
 
 	.promo-dot {
@@ -249,12 +278,12 @@
 		border-radius: 999px;
 		background: var(--sand);
 		transition:
-			width 180ms ease-out,
-			background-color 180ms ease-out;
+			width 200ms ease-out,
+			background-color 200ms ease-out;
 	}
 
 	.promo-dot.is-active {
-		width: 1.25rem;
+		width: 1.5rem;
 		background: var(--rust);
 	}
 
@@ -269,10 +298,19 @@
 		position: absolute;
 		inset: 0;
 		background: linear-gradient(
-			95deg,
-			rgba(36, 23, 16, 0.92) 0%,
-			rgba(36, 23, 16, 0.72) 55%,
-			rgba(36, 23, 16, 0.16) 100%
+			100deg,
+			rgba(46, 22, 12, 0.9) 0%,
+			rgba(116, 40, 16, 0.72) 50%,
+			rgba(36, 23, 16, 0.12) 100%
+		);
+	}
+
+	.promo-bundle::before {
+		background: linear-gradient(
+			100deg,
+			rgba(25, 36, 15, 0.9) 0%,
+			rgba(68, 86, 38, 0.72) 50%,
+			rgba(25, 36, 15, 0.12) 100%
 		);
 	}
 
@@ -285,7 +323,10 @@
 	}
 
 	.promo-banner:hover {
-		border-color: var(--rust);
+		transform: translateY(-1px);
+		box-shadow:
+			0 14px 30px rgba(36, 23, 16, 0.18),
+			inset 0 1px 0 rgba(255, 255, 255, 0.25);
 	}
 
 	.promo-banner:active {
@@ -300,43 +341,89 @@
 	.promo-copy {
 		position: relative;
 		z-index: 1;
-		max-width: 72%;
+		max-width: 74%;
 		display: grid;
-		gap: 0.3125rem;
+		gap: 0.25rem;
+	}
+
+	.promo-top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4375rem;
+		margin-bottom: 0.125rem;
 	}
 
 	.promo-pill {
-		justify-self: start;
-		display: inline-block;
-		padding: 0.1875rem 0.5625rem;
+		display: inline-flex;
+		align-items: center;
+		padding: 0.1875rem 0.625rem;
 		border-radius: 999px;
-		background: var(--rust);
-		color: var(--card);
+		background: rgba(255, 250, 242, 0.18);
+		border: 1px solid rgba(255, 250, 242, 0.34);
+		-webkit-backdrop-filter: blur(6px);
+		backdrop-filter: blur(6px);
+		color: #fffaf2;
 		font-size: 0.6875rem;
-		font-weight: 800;
+		font-weight: 700;
 		letter-spacing: 0.04em;
 		text-transform: uppercase;
 	}
 
 	.promo-pill-olive {
-		background: var(--olive);
+		background: rgba(188, 214, 138, 0.2);
+		border-color: rgba(214, 235, 173, 0.38);
+	}
+
+	.promo-cta {
+		font-size: 0.6875rem;
+		font-weight: 700;
+		color: #ffe3b8;
+		letter-spacing: 0.02em;
+	}
+
+	.promo-hero-line {
+		display: flex;
+		align-items: baseline;
+		gap: 0.375rem;
+		line-height: 1;
+	}
+
+	.promo-big-pct {
+		font-family: 'Young Serif', Georgia, serif;
+		font-size: 2.125rem;
+		font-weight: 400;
+		color: #fffaf2;
+		letter-spacing: -0.03em;
+	}
+
+	.promo-big-label {
+		font-size: 0.75rem;
+		font-weight: 800;
+		letter-spacing: 0.12em;
+		color: #ffd79e;
 	}
 
 	.promo-copy h2 {
 		margin: 0;
 		font-family: 'Young Serif', Georgia, serif;
-		font-size: 1.0625rem;
+		font-size: 1rem;
 		line-height: 1.25;
-		color: var(--card);
+		color: #fffaf2;
 		text-wrap: balance;
 	}
 
 	.promo-copy p {
 		margin: 0;
-		font-size: 0.8125rem;
-		line-height: 1.4;
-		color: var(--paper);
+		font-size: 0.78125rem;
+		line-height: 1.35;
+		color: rgba(255, 250, 242, 0.9);
 		text-wrap: pretty;
+	}
+
+	.promo-copy strong {
+		color: #ffe3b8;
+		font-weight: 700;
 	}
 
 	/* Satu card per baris: foto kiri, teks tengah, tombol kanan. Pola ini
@@ -406,6 +493,7 @@
 		align-items: center;
 		justify-content: center;
 		gap: 0.25rem;
+		background: #f2eadb;
 		background: color-mix(in srgb, var(--sand) 55%, var(--card));
 		color: var(--redup);
 		font-size: 0.6875rem;
@@ -491,6 +579,7 @@
 
 	/* Tombol hanya nonaktif sesaat sebelum keranjang terhidrasi di browser. */
 	.tambah:disabled {
+		background: #c9c3bc;
 		background: color-mix(in srgb, var(--redup-lemah) 45%, var(--card));
 	}
 

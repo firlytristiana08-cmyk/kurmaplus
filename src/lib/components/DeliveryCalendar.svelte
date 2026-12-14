@@ -250,6 +250,7 @@
 
 	.cal-nav:hover:not(:disabled) {
 		border-color: var(--rust);
+		background: #eedfd0;
 		background: color-mix(in srgb, var(--rust) 8%, var(--paper));
 	}
 
@@ -323,6 +324,7 @@
 
 	.cal-day.is-available:hover {
 		border-color: var(--rust);
+		background: #eddbcb;
 		background: color-mix(in srgb, var(--rust) 10%, var(--paper));
 	}
 
@@ -334,6 +336,7 @@
 
 	.cal-day.is-full,
 	.cal-day.is-closed {
+		background: #f4eee1;
 		background: color-mix(in srgb, var(--sand) 45%, var(--card));
 		border-color: var(--sand);
 		color: var(--redup);
@@ -411,6 +414,7 @@
 	}
 
 	.leg-full {
+		background: #f2eadb;
 		background: color-mix(in srgb, var(--sand) 55%, var(--card));
 	}
 </style>
