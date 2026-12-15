@@ -347,7 +347,7 @@
 			}
 			if (payload.profile) {
 				applyCustomerProfile(payload.profile, true);
-				otpSuccess = 'Email terverifikasi — data pesanan terakhir otomatis diisi.';
+				otpSuccess = 'Email terverifikasi. Data pesanan terakhir otomatis diisi.';
 			} else {
 				otpSuccess = 'Email berhasil diverifikasi.';
 			}
@@ -608,7 +608,7 @@
 		if (!pinSet) {
 			event.preventDefault();
 			lokasiOpen = true;
-			mapMessage = 'Pasang titik tujuan di peta dulu — ketuk peta atau pakai tombol Lokasi saya.';
+			mapMessage = 'Pasang titik tujuan di peta dulu: ketuk peta atau pakai tombol Lokasi saya.';
 			return;
 		}
 		if (!kontakLengkap || !lokasiLengkap) {
@@ -794,7 +794,7 @@
 </script>
 
 <svelte:head>
-	<title>Checkout — KURMAPLUS</title>
+	<title>Checkout | KURMAPLUS</title>
 	<meta name="robots" content="noindex, nofollow" />
 	<meta name="description" content="Isi data pengiriman, pilih pengiriman dan tanggal kirim, lalu bayar." />
 </svelte:head>
@@ -832,7 +832,7 @@
 		{:else}
 			{#if data.directMode && directBuy === null}
 				<p class="muted">
-					Sesi beli langsung sudah berakhir — pilih produknya lagi untuk membeli langsung.
+					Sesi beli langsung sudah berakhir. Pilih produknya lagi untuk membeli langsung.
 				</p>
 			{:else}
 				<p class="muted">Keranjang masih kosong.</p>
@@ -1062,8 +1062,8 @@
 				     tampil sebagai pilihan di bagian "Tanggal kirim" di bawah,
 				     dihitung sistem setiap saat. -->
 				<p class="info-box">
-					Ongkir mengikuti tarif pengiriman, dibayar langsung saat barang datang — di luar
-					total ini.
+					Ongkir mengikuti tarif pengiriman, dibayar langsung saat barang datang (di luar
+					total ini).
 				</p>
 			</section>
 
@@ -1755,7 +1755,7 @@
 
 	.btn-otp,
 	.btn-otp-outline {
-		min-height: 40px;
+		min-height: 44px;
 		padding: 0 0.875rem;
 		border-radius: var(--radius-m);
 		font-family: inherit;

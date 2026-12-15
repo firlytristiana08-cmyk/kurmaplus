@@ -64,7 +64,7 @@
 </script>
 
 <svelte:head>
-	<title>Keranjang — KURMAPLUS</title>
+	<title>Keranjang | KURMAPLUS</title>
 	<meta name="robots" content="noindex, nofollow" />
 	<meta name="description" content="Periksa barang belanjaan Anda sebelum checkout." />
 </svelte:head>

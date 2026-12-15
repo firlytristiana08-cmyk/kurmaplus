@@ -1,23 +1,4 @@
-// Penanda versi foto produk.
-//
-// MASALAH YANG DISELESAIKAN: sebelum ini URL foto selalu `/api/foto/{id}`,
-// tanpa penanda apa pun. Begitu sebuah foto diganti, URL-nya tetap sama —
-// sehingga tiga lapis cache menahan foto LAMA:
-//
-//   1. service worker (static/sw.js): untuk gambar, cache dulu baru jaringan;
-//   2. header endpoint: `max-age=31536000, immutable` — satu tahun, final;
-//   3. cache HTTP/CDN mana pun di antaranya.
-//
-// Akibatnya foto baru bisa tidak pernah muncul, dan tidak ada cara memaksanya
-// selain menghapus cache browser secara manual.
-//
-// SOLUSI: sertakan versi foto di URL (`?v=`). Versi berubah setiap foto
-// disimpan, sehingga URL-nya ikut berubah. URL baru = tidak ada cache lama
-// yang cocok = foto langsung segar. Foto yang TIDAK berubah memakai versi
-// yang sama, jadi tetap terlayani dari cache — cepat dan hemat kuota.
-//
-// Modul ini murni (tanpa dependensi server) supaya bisa dipakai komponen,
-// endpoint, dan tes.
+// Penanda versi (?v=) pada URL foto untuk melewati cache immutable dan service worker saat foto diganti.
 import type { PhotoTiers } from "./photos";
 
 /** Parameter versi di URL foto. */

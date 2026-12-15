@@ -20,7 +20,7 @@ function isoDate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-// ---------- Audit ----------
+// Audit log admin.
 
 interface AuditInput {
   actor: string;
@@ -68,7 +68,7 @@ function parseJson(text: string | null): unknown {
   }
 }
 
-// ---------- Status pesanan (BA-01..BA-05) ----------
+// Status pesanan (BA-01..BA-05).
 
 // Maju satu langkah; koreksi mundur satu langkah untuk paid/packed/shipped/done.
 const FORWARD: Partial<Record<OrderStatus, OrderStatus>> = {
@@ -246,7 +246,7 @@ export async function adminManualPaid(
   });
 }
 
-// ---------- Ongkir (BA-06) ----------
+// Ongkir (BA-06).
 
 // Ongkir cukup dua keadaan: belum dikonfirmasi / sudah dikonfirmasi lunas.
 // Nilai lama di database ("not_booked", "booked", "billed") diperlakukan
@@ -344,7 +344,7 @@ export async function adminSetShipping(
   });
 }
 
-// ---------- Tanggal kirim (BA-07) ----------
+// Tanggal kirim (BA-07).
 
 export async function adminMoveDelivery(
   code: string,
@@ -382,7 +382,7 @@ export async function adminMoveDelivery(
   });
 }
 
-// ---------- Catatan internal & pengembalian dana (AD-11, BA-04) ----------
+// Catatan internal dan pengembalian dana (AD-11, BA-04).
 
 export async function adminSaveNote(
   code: string,
@@ -442,7 +442,7 @@ export async function adminNoteRefund(
   });
 }
 
-// ---------- Stok (BA-08) ----------
+// Stok (BA-08).
 
 export async function adminAdjustStock(
   productId: number,
@@ -483,7 +483,7 @@ export async function adminAdjustStock(
   });
 }
 
-// ---------- Produk (AD-18, BA-09) ----------
+// Produk (AD-18, BA-09).
 
 // Foto bisa berupa URL data (hasil unggah, base64) atau nama berkas lama
 // di folder /images/. Batas 1,5 juta karakter ≈ 1 MB biner per foto.
@@ -856,7 +856,7 @@ export async function adminUpdateProduct(
   });
 }
 
-// ---------- Pengaturan toko (AD-20, BA-10, BA-11) ----------
+// Pengaturan toko (AD-20, BA-10, BA-11).
 
 export const SETTING_KEYS = [
   "store_open",
@@ -1002,7 +1002,7 @@ export async function adminToggleStore(open: boolean, actor: string): Promise<Ad
   return adminUpdateSettings({ store_open: open ? "1" : "0" }, actor);
 }
 
-// ---------- Pembacaan untuk halaman ----------
+// Pembacaan data halaman admin.
 
 export interface AdminOrderLine {
   code: string;
@@ -1218,7 +1218,7 @@ export async function adminOrderDetail(code: string): Promise<AdminOrderDetail |
   };
 }
 
-// ---------- Beranda Hari ini (AD-01..AD-04) ----------
+// Beranda Hari ini (AD-01..AD-04).
 
 export interface TodaySummary {
   needAction: AdminOrderLine[];
@@ -1353,7 +1353,7 @@ export async function adminToday(now = new Date()): Promise<TodaySummary> {
       locked: row.locked,
     }));
 
-  // ---------- Ringkasan pendapatan ----------
+  // Ringkasan pendapatan.
   // Ongkir tidak dihitung (BA-06): total_idr memang sudah tidak memuat ongkir,
   // karena ongkir ditagih terpisah ke kurir (shipping_actual_idr).
   const PAID_STATUSES = "('paid', 'packed', 'shipped', 'done')";
@@ -1392,9 +1392,9 @@ export async function adminToday(now = new Date()): Promise<TodaySummary> {
   };
 }
 
-// ---------- Pengiriman (AD-15, AD-16) ----------
+// Pengiriman (AD-15, AD-16).
 
-// ---------- Laporan (AD-21) + ekspor CSV ----------
+// Laporan (AD-21) dan ekspor CSV.
 
 export interface ReportData {
   from: string;
@@ -1496,7 +1496,7 @@ export async function adminLogExported(from: string, to: string, actor: string):
   });
 }
 
-// ---------- Log audit (AD-22) ----------
+// Log audit (AD-22).
 
 export async function adminLogList(filter: {
   entity?: string;
@@ -1546,7 +1546,7 @@ export async function adminLogList(filter: {
   }));
 }
 
-// ---------- Log transaksi pembayaran ----------
+// Log transaksi pembayaran.
 
 export interface TransactionEntry {
   invoiceNumber: string;

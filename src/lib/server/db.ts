@@ -49,7 +49,7 @@ function toPostgresPlaceholders(sql: string): string {
   return out;
 }
 
-// ---------- Driver: node:sqlite lokal ----------
+// Driver node:sqlite lokal.
 
 function sqliteAll<T>(raw: DatabaseSync, sql: string, params: SqlValue[]): T[] {
   return raw.prepare(sql).all(...params) as T[];
@@ -134,7 +134,7 @@ class SqliteDb implements Db {
   }
 }
 
-// ---------- Driver: Postgres Supabase ----------
+// Driver Postgres Supabase.
 
 // Galat koneksi PostgreSQL tidak boleh lolos ke EventEmitter sebagai galat tak
 // tertangkap — di workerd satu galat tak tertangkap mematikan seluruh isolate
@@ -233,7 +233,7 @@ class PostgresDb implements Db {
   }
 }
 
-// ---------- Pemilihan driver ----------
+// Pemilihan driver database.
 
 function loadLocalEnv(): void {
   if (process.env.DATABASE_URL || process.env.SUPABASE_DB_URL || process.env.SUPABASE_PROJECT_REF) {
@@ -543,7 +543,7 @@ export function getDb(): Promise<Db> {
   return instance;
 }
 
-// ---------- Lapisan domain ----------
+// Lapisan domain database.
 
 export async function getSettings(): Promise<Record<string, string>> {
   const rows = await (await getDb()).all<{ key: string; value: string }>(

@@ -355,7 +355,7 @@ export const actions: Actions = {
       } catch (err) {
         const detail = err instanceof Error ? err.message : "";
         return fail(502, {
-          message: `Halaman bayar DOKU belum bisa dibuka${detail === "" ? "" : ` (${detail})`}. Pesanan Anda tersimpan — coba bayar dari halaman pesanan.`,
+          message: `Halaman bayar DOKU belum bisa dibuka${detail === "" ? "" : ` (${detail})`}. Pesanan Anda tersimpan, coba bayar dari halaman pesanan.`,
           code,
         });
       }

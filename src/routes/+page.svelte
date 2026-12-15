@@ -7,7 +7,7 @@
 		safeJsonLd,
 	} from '#lib/seo';
 
-	const pageTitle = 'KURMAPLUS — Manisnya Sunnah, Berkahnya Ramadhan';
+	const pageTitle = 'KURMAPLUS | Manisnya Sunnah, Berkahnya Ramadhan';
 	const pageDesc =
 		'Toko kurma premium pilihan: Sukari, Ajwa Madinah, Tunisia, Ruthob, dan lainnya. Pesan online mudah dengan voucher promo, kirim cepat ke Jabodetabek.';
 	const pageUrl = canonicalUrl('/');

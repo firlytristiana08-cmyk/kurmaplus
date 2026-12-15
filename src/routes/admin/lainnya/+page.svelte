@@ -31,14 +31,14 @@
 		<a class="row" href="/admin/log">
 			<div class="row-main">
 				<div class="row-l1">Log audit</div>
-				<div class="row-l2">Siapa mengubah apa dan kapan — hanya bisa dibaca</div>
+				<div class="row-l2">Siapa mengubah apa dan kapan (hanya baca)</div>
 			</div>
 			<div class="row-side" aria-hidden="true">›</div>
 		</a>
 		<a class="row" href="/admin/transaksi">
 			<div class="row-main">
 				<div class="row-l1">Log transaksi</div>
-				<div class="row-l2">Riwayat pembayaran DOKU per pesanan — hanya bisa dibaca</div>
+				<div class="row-l2">Riwayat pembayaran DOKU per pesanan (hanya baca)</div>
 			</div>
 			<div class="row-side" aria-hidden="true">›</div>
 		</a>

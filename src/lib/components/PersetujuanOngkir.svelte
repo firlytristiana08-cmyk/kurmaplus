@@ -1,26 +1,5 @@
 <script lang="ts">
-	/**
-	 * Dialog persetujuan ongkir sebelum masuk checkout.
-	 *
-	 * Alasan ada: ongkir Grab/Gojek TIDAK termasuk total di halaman bayar —
-	 * pelanggan membayarnya langsung ke kurir saat barang sampai. Pembeli yang
-	 * tidak tahu hal ini bisa merasa ditagih dua kali. Dialog ini meminta
-	 * persetujuan eksplisit lebih dulu, bukan mengandalkan catatan kecil yang
-	 * mudah terlewat.
-	 *
-	 * Dua tombol, dan keduanya jujur soal akibatnya:
-	 *  - "Ya, saya setuju"  -> lanjut ke checkout (`onlanjut`).
-	 *  - "Belum, kembali"   -> TIDAK jadi ke checkout (`onkembali`), dan
-	 *                          keranjang tidak disentuh sama sekali.
-	 *
-	 * Catatan implementasi:
-	 *  - `role="dialog"` wajib `use:focusDialog` (DESIGN.md §12) — tanpa itu
-	 *    `aria-modal` berbohong kepada pembaca layar.
-	 *  - `focusDialog` TIDAK mengunci gulir latar; `$effect` di bawah yang
-	 *    melakukannya.
-	 *  - Escape diperlakukan sama seperti "Belum, kembali", supaya tombol
-	 *    Escape tidak pernah berarti "lanjut".
-	 */
+	// Dialog persetujuan ongkir sebelum checkout (Escape = batal/kembali, wajib use:focusDialog untuk aria-modal).
 	import { focusDialog } from '#lib/focus-dialog';
 
 	let { terbuka, onlanjut, onkembali }: {

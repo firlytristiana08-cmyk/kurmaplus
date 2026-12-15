@@ -28,13 +28,13 @@
 </script>
 
 <svelte:head>
-	<title>Cara pesan — KURMAPLUS</title>
+	<title>Cara pesan | KURMAPLUS</title>
 	<meta name="description" content="Cara pesan, jadwal kirim, ongkir, dan kontak KURMAPLUS." />
 	<link rel="canonical" href={canonicalUrl('/info')} />
 	<meta property="og:type" content="website" />
 	<meta property="og:site_name" content={SITE_NAME} />
 	<meta property="og:locale" content="id_ID" />
-	<meta property="og:title" content="Cara pesan — KURMAPLUS" />
+	<meta property="og:title" content="Cara pesan | KURMAPLUS" />
 	<meta property="og:description" content="Cara pesan, jadwal kirim, ongkir, dan kontak KURMAPLUS." />
 	<meta property="og:url" content={canonicalUrl('/info')} />
 	<meta property="og:image" content={DEFAULT_OG_IMAGE} />
@@ -78,7 +78,7 @@
 		<h2>Ongkir</h2>
 		<p>
 			Pengiriman memakai COD, Grab, atau Gojek. Ongkir mengikuti tarif pengiriman dan dibayar
-			langsung saat barang datang — tidak termasuk total di halaman bayar. Jika ingin
+			langsung saat barang datang, tidak termasuk total di halaman bayar. Jika ingin
 			memperkirakan ongkir Grab atau Gojek lebih dulu, gunakan alamat toko pada bagian
 			<strong>Kontak</strong> di bawah sebagai titik asal penjemputan.
 		</p>

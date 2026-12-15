@@ -1,26 +1,5 @@
-// Umpan balik aksi admin: tombol menampilkan spinner kecil saat diproses,
-// notifikasi singkat di TENGAH layar saat berhasil, dan notifikasi galat yang
-// sama-sama di tengah saat gagal.
-//
-// Kenapa notifikasi di tengah: kotak galat bawaan form berada di bagian atas
-// halaman, sedangkan tombol aksi utama (status pesanan) ada di bilah bawah —
-// admin tidak pernah melihat pesannya dan mengira tombolnya tidak bekerja.
-// Notifikasi dipasang `position: fixed` di tengah agar terlihat dari posisi
-// gulir mana pun.
-//
-// Ketahanan: sebelumnya penanda `is-busy` (CSS: pointer-events none) hanya
-// dilepas pada jalur sukses. Satu kegagalan jaringan membuat form MATI
-// permanen sampai halaman dimuat ulang. Semua jalur sekarang memakai
-// try/finally supaya tombol selalu bisa diklik lagi.
-//
-// Kecepatan: bawaan SvelteKit mengambil ulang SELURUH data halaman sesudah
-// aksi sukses. Untuk halaman yang aksinya sudah mengembalikan keadaan terbaru
-// (lihat `freshOrder` di halaman pesanan), refresh penuh itu tidak perlu —
-// berikan opsi `local` untuk memakai hasil aksi secara langsung.
-//
-// Isian form TIDAK dikosongkan setelah simpan (reset bawaan SvelteKit membuat
-// field yang tidak diubah jadi kosong); form tambah data baru meminta
-// reset: true agar bersih untuk isian berikutnya.
+// Umpan balik aksi admin dengan toast terpusat dan guard try/finally agar tombol tidak macet saat jaringan gagal.
+// Opsi `local` melewatkan invalidateAll saat respons sudah membawa data terbaru; `reset` mengosongkan form tambah baru.
 
 export interface ToastDetail {
   message: string;

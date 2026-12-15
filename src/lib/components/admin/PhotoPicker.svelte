@@ -89,14 +89,14 @@
 </script>
 
 <div class="field">
-	<label for="photo-picker">Pilih foto (boleh lebih dari satu — otomatis dipotong persegi 1:1)</label>
+	<label for="photo-picker">Pilih foto (boleh lebih dari satu, otomatis dipotong persegi 1:1)</label>
 	<input id="photo-picker" type="file" accept="image/*" multiple onchange={onPicked} />
 	{#if error}<p class="error-box" style="margin: 0.5rem 0 0">{error}</p>{/if}
 	{#if photos.length > 0}
 		<div class="photo-row" style="margin-top: 0.5rem">
 			{#each photos as photo, index (index)}
 				<span class="photo-pick">
-					<img class="photo-thumb" src={photo.sm || photo.lg} alt="Pratinjau foto {index + 1}" />
+					<img class="photo-thumb" src={photo.sm || photo.lg} alt="Pratinjau foto {index + 1}" width="64" height="64" />
 					<button class="btn-mini is-danger" type="button" onclick={() => removeAt(index)}>
 						Hapus
 					</button>

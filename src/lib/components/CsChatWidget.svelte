@@ -208,7 +208,7 @@
 	.cs-fab {
 		position: fixed;
 		right: 1rem;
-		bottom: 5.5rem;
+		bottom: calc(5.25rem + env(safe-area-inset-bottom));
 		z-index: 45;
 		display: inline-flex;
 		align-items: center;
@@ -217,24 +217,20 @@
 		padding: 0.55rem 1rem;
 		border: 1px solid rgba(255, 250, 242, 0.28);
 		border-radius: 999px;
-		background: linear-gradient(145deg, #4a5a2b 0%, #3a4721 100%);
-		color: #fffdf8;
+		background: var(--olive);
+		color: var(--card);
 		font-family: inherit;
 		font-size: 0.8125rem;
 		font-weight: 700;
 		letter-spacing: 0.01em;
 		cursor: pointer;
-		box-shadow:
-			0 10px 26px rgba(36, 23, 16, 0.24),
-			inset 0 1px 0 rgba(255, 255, 255, 0.18);
+		box-shadow: 0 8px 22px rgba(36, 23, 16, 0.22);
 		transition: transform 150ms ease, box-shadow 150ms ease;
 	}
 
 	.cs-fab:hover {
 		transform: translateY(-1px);
-		box-shadow:
-			0 14px 30px rgba(36, 23, 16, 0.28),
-			inset 0 1px 0 rgba(255, 255, 255, 0.24);
+		box-shadow: 0 12px 26px rgba(36, 23, 16, 0.26);
 	}
 
 	.cs-fab:active {
@@ -253,9 +249,7 @@
 		position: fixed;
 		inset: 0;
 		z-index: 95;
-		background: rgba(36, 23, 16, 0.46);
-		-webkit-backdrop-filter: blur(4px);
-		backdrop-filter: blur(4px);
+		background: rgba(36, 23, 16, 0.54);
 		display: flex;
 		align-items: flex-end;
 		justify-content: center;
@@ -267,9 +261,9 @@
 		max-width: 25.5rem;
 		max-height: 78vh;
 		max-height: 78dvh;
-		background: #fffdf8;
-		border: 1px solid #dfd1ba;
-		border-radius: 22px;
+		background: var(--card);
+		border: 1px solid var(--sand);
+		border-radius: var(--radius-l);
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
@@ -281,9 +275,9 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.75rem;
-		padding: 0.875rem 1rem;
-		background: linear-gradient(135deg, #2b1d14 0%, #3d291c 100%);
-		color: #fffdf8;
+		padding: 0.75rem 0.875rem;
+		background: var(--ink);
+		color: var(--card);
 	}
 
 	.cs-head-brand {
@@ -300,9 +294,9 @@
 		border-radius: 999px;
 		display: grid;
 		place-items: center;
-		background: #4a5a2b;
+		background: var(--olive);
 		border: 1.5px solid rgba(255, 250, 242, 0.28);
-		color: #fffdf8;
+		color: var(--card);
 		font-family: 'Young Serif', Georgia, serif;
 		font-size: 1rem;
 	}
@@ -313,7 +307,7 @@
 		font-size: 0.9375rem;
 		font-weight: 400;
 		line-height: 1.2;
-		color: #fffdf8;
+		color: var(--card);
 	}
 
 	.cs-status {
@@ -321,8 +315,8 @@
 		display: flex;
 		align-items: center;
 		gap: 0.35rem;
-		font-size: 0.71875rem;
-		color: rgba(255, 250, 242, 0.82);
+		font-size: 0.75rem;
+		color: rgba(255, 250, 242, 0.86);
 	}
 
 	.cs-status-dot {
@@ -335,40 +329,47 @@
 	.cs-head-actions {
 		display: flex;
 		align-items: center;
-		gap: 0.4375rem;
+		gap: 0.375rem;
 	}
 
 	.cs-wa-link {
-		padding: 0.3125rem 0.6875rem;
-		border-radius: 999px;
+		min-height: 44px;
+		padding: 0 0.75rem;
+		border-radius: var(--radius-m);
+		display: inline-flex;
+		align-items: center;
 		background: rgba(255, 250, 242, 0.14);
-		border: 1px solid rgba(255, 250, 242, 0.22);
-		color: #fffdf8;
+		border: 1px solid rgba(255, 250, 242, 0.24);
+		color: var(--card);
 		font-size: 0.75rem;
 		font-weight: 700;
 		text-decoration: none;
 	}
 
 	.cs-wa-link:hover {
-		background: rgba(255, 250, 242, 0.22);
+		background: rgba(255, 250, 242, 0.24);
 	}
 
 	.cs-close {
-		width: 32px;
-		height: 32px;
+		width: 44px;
+		height: 44px;
 		padding: 0;
 		border: none;
-		border-radius: 999px;
+		border-radius: var(--radius-m);
 		display: grid;
 		place-items: center;
 		background: rgba(255, 250, 242, 0.14);
-		color: #fffdf8;
+		color: var(--card);
 		cursor: pointer;
 	}
 
+	.cs-close:hover {
+		background: rgba(255, 250, 242, 0.24);
+	}
+
 	.cs-close svg {
-		width: 1rem;
-		height: 1rem;
+		width: 1.125rem;
+		height: 1.125rem;
 	}
 
 	.cs-messages {
@@ -378,7 +379,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.625rem;
-		background: #f6efe2;
+		background: var(--paper);
 	}
 
 	.cs-row {
@@ -393,22 +394,20 @@
 	.cs-bubble {
 		max-width: 84%;
 		padding: 0.6875rem 0.875rem;
-		border-radius: 18px 18px 18px 5px;
-		background: #fffdf8;
-		border: 1px solid #e6d9c3;
-		color: #241710;
+		border-radius: var(--radius-l) var(--radius-l) var(--radius-l) 5px;
+		background: var(--card);
+		border: 1px solid var(--sand);
+		color: var(--ink);
 		font-size: 0.875rem;
 		line-height: 1.48;
 		white-space: pre-wrap;
-		box-shadow: 0 2px 6px rgba(36, 23, 16, 0.05);
 	}
 
 	.cs-bubble.is-user {
-		border-radius: 18px 18px 5px 18px;
-		background: linear-gradient(145deg, #ab3710 0%, #922e0d 100%);
-		border-color: #922e0d;
-		color: #fffdf8;
-		box-shadow: 0 4px 12px rgba(171, 55, 16, 0.2);
+		border-radius: var(--radius-l) var(--radius-l) 5px var(--radius-l);
+		background: var(--rust);
+		border-color: var(--rust-press);
+		color: var(--card);
 	}
 
 	.cs-typing {
@@ -422,7 +421,7 @@
 		width: 0.42rem;
 		height: 0.42rem;
 		border-radius: 999px;
-		background: #877e78;
+		background: #73685f;
 		animation: cs-bounce 1.1s infinite ease-in-out;
 	}
 
@@ -448,91 +447,93 @@
 	.cs-quick {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.375rem;
+		gap: 0.5rem;
 		padding: 0.625rem 0.875rem;
-		background: #fffdf8;
-		border-top: 1px solid #eadec9;
+		background: var(--card);
+		border-top: 1px solid var(--sand);
 	}
 
 	.cs-chip {
-		padding: 0.375rem 0.75rem;
-		border: 1px solid #dfd1ba;
-		border-radius: 999px;
-		background: #f6efe2;
-		color: #241710;
+		min-height: 44px;
+		padding: 0.5rem 0.75rem;
+		border: 1px solid var(--sand);
+		border-radius: var(--radius-m);
+		background: var(--paper);
+		color: var(--ink);
 		font-family: inherit;
-		font-size: 0.75rem;
-		font-weight: 600;
+		font-size: 0.8125rem;
+		font-weight: 700;
 		cursor: pointer;
 		transition: border-color 140ms ease, background 140ms ease;
 	}
 
 	.cs-chip:hover:not(:disabled) {
-		border-color: #4a5a2b;
-		background: #eef1e5;
+		border-color: var(--olive);
+		background: var(--card);
 	}
 
 	.cs-err {
 		margin: 0;
-		padding: 0.4375rem 0.875rem;
-		background: #f7ece8;
-		color: #9b2c2c;
-		font-size: 0.75rem;
-		font-weight: 600;
+		padding: 0.5rem 0.875rem;
+		background: var(--paper);
+		color: var(--brick);
+		font-size: 0.8125rem;
+		font-weight: 700;
 	}
 
 	.cs-form {
 		padding: 0.625rem 0.75rem calc(0.625rem + env(safe-area-inset-bottom));
-		background: #fffdf8;
-		border-top: 1px solid #eadec9;
+		background: var(--card);
+		border-top: 1px solid var(--sand);
 	}
 
 	.cs-input-wrap {
 		display: flex;
 		align-items: center;
 		gap: 0.375rem;
-		padding: 0.25rem 0.25rem 0.25rem 0.875rem;
-		border: 1.5px solid #e2d4bd;
-		border-radius: 999px;
-		background: #f6efe2;
-		transition: border-color 140ms ease, background 140ms ease;
+		padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+		border: 1.5px solid var(--sand);
+		border-radius: var(--radius-m);
+		background: var(--paper);
+		transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
 	}
 
 	.cs-input-wrap:focus-within {
-		border-color: #4a5a2b;
-		background: #fffdf8;
+		border-color: var(--olive);
+		background: var(--card);
+		box-shadow: 0 0 0 3px rgba(74, 90, 43, 0.28);
 	}
 
 	.cs-input-wrap input {
 		flex: 1;
 		min-width: 0;
-		min-height: 36px;
+		min-height: 44px;
 		border: none;
 		background: transparent;
-		color: #241710;
+		color: var(--ink);
 		font-family: inherit;
-		font-size: 0.875rem;
+		font-size: 0.9375rem;
 		outline: none;
 	}
 
 	.cs-send {
-		width: 36px;
-		height: 36px;
+		width: 44px;
+		height: 44px;
 		flex: none;
 		padding: 0;
 		border: none;
-		border-radius: 999px;
+		border-radius: var(--radius-s);
 		display: grid;
 		place-items: center;
-		background: #4a5a2b;
-		color: #fffdf8;
+		background: var(--olive);
+		color: var(--card);
 		cursor: pointer;
 		transition: opacity 140ms ease, transform 120ms ease;
 	}
 
 	.cs-send svg {
-		width: 1rem;
-		height: 1rem;
+		width: 1.125rem;
+		height: 1.125rem;
 	}
 
 	.cs-send:active:not(:disabled) {
@@ -540,8 +541,21 @@
 	}
 
 	.cs-send:disabled {
-		opacity: 0.4;
+		opacity: 0.45;
 		cursor: not-allowed;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.cs-fab,
+		.cs-chip,
+		.cs-input-wrap,
+		.cs-send {
+			transition: none;
+		}
+		.cs-typing span {
+			animation: none;
+			opacity: 0.8;
+		}
 	}
 
 	@media (min-width: 768px) {

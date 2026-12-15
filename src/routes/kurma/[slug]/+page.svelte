@@ -33,7 +33,7 @@ import { goto } from '$app/navigation';
 	const product = $derived(data.product);
 	const productUrl = $derived(canonicalUrl(`/kurma/${encodeURIComponent(product.slug)}`));
 	const productDesc = $derived(
-		`${product.name} (${formatWeight(product.weightGrams)}) — ${formatRupiah(product.priceIdr)}. ${product.description.slice(0, 120)}`,
+		`${product.name} (${formatWeight(product.weightGrams)}), ${formatRupiah(product.priceIdr)}. ${product.description.slice(0, 120)}`,
 	);
 	const productImage = $derived(
 		data.photos[0]?.src
@@ -133,18 +133,18 @@ import { goto } from '$app/navigation';
 </script>
 
 <svelte:head>
-	<title>{product.name} — KURMAPLUS</title>
+	<title>{product.name} | KURMAPLUS</title>
 	<meta name="description" content={productDesc} />
 	<link rel="canonical" href={productUrl} />
 	<meta property="og:type" content="product" />
 	<meta property="og:site_name" content={SITE_NAME} />
 	<meta property="og:locale" content="id_ID" />
-	<meta property="og:title" content={`${product.name} — KURMAPLUS`} />
+	<meta property="og:title" content={`${product.name} | KURMAPLUS`} />
 	<meta property="og:description" content={productDesc} />
 	<meta property="og:url" content={productUrl} />
 	<meta property="og:image" content={productImage} />
 	<meta name="twitter:card" content="summary_large_image" />
-	<meta name="twitter:title" content={`${product.name} — KURMAPLUS`} />
+	<meta name="twitter:title" content={`${product.name} | KURMAPLUS`} />
 	<meta name="twitter:description" content={productDesc} />
 	<meta name="twitter:image" content={productImage} />
 	{@html productLd}
@@ -306,7 +306,7 @@ import { goto } from '$app/navigation';
 			role="presentation"
 		>
 			{#each data.photos as photo, index (photo.id)}
-				<img src={photo.src} srcset={photoSrcset(photo.id, photo.versi)} sizes="100vw" alt={`Foto ${product.name} ${index + 1}`} />
+				<img src={photo.src} srcset={photoSrcset(photo.id, photo.versi)} sizes="100vw" width="1000" height="1000" alt={`Foto ${product.name} ${index + 1}`} />
 			{/each}
 		</div>
 		<div class="dots" role="group" aria-label="Pilih foto">

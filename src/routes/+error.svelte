@@ -4,7 +4,7 @@
 
 <svelte:head>
 	<title
-		>{page.status === 404 ? 'Halaman tidak ditemukan' : 'Terjadi kesalahan'} — KURMAPLUS</title
+		>{page.status === 404 ? 'Halaman tidak ditemukan' : 'Terjadi kesalahan'} | KURMAPLUS</title
 	>
 </svelte:head>
 

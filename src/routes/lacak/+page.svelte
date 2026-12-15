@@ -35,7 +35,7 @@
 </script>
 
 <svelte:head>
-	<title>Lacak pesanan — KURMAPLUS</title>
+	<title>Lacak pesanan | KURMAPLUS</title>
 	<meta name="robots" content="noindex, nofollow" />
 	<meta name="description" content="Cek status pesanan dengan kode pesanan atau No. invoice Anda." />
 </svelte:head>
@@ -78,7 +78,7 @@
 
 	{#if import.meta.env.DEV}
 		<div class="demo-fill">
-			<p class="muted">Data demo — ketuk untuk mengisi otomatis:</p>
+			<p class="muted">Data demo, ketuk untuk mengisi otomatis:</p>
 			<div class="demo-chips">
 				{#each DEMO_TRACKING as code (code)}
 					<button type="button" class="demo-chip" onclick={() => fillDemo(code)}>

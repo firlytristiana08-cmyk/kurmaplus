@@ -48,7 +48,7 @@
 			<div class="photo-row">
 				{#each data.photos as photo (photo.id)}
 					<span class="photo-pick">
-						<img class="photo-thumb" src={photo.src} alt="Foto produk" />
+						<img class="photo-thumb" src={photo.src} alt="Foto produk" width="64" height="64" />
 						<form
 							method="POST"
 							action="?/foto_hapus"

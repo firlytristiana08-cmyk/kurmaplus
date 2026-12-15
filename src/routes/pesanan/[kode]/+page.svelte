@@ -121,7 +121,7 @@
 </script>
 
 <svelte:head>
-	<title>Pesanan {order.code} — KURMAPLUS</title>
+	<title>Pesanan {order.code} | KURMAPLUS</title>
 	<meta name="robots" content="noindex, nofollow" />
 	<meta name="description" content="Status pesanan KURMAPLUS Anda." />
 </svelte:head>
@@ -260,7 +260,7 @@
 			<p class="modal-text">{modalText}</p>
 			{#if isPending}
 				<p class="hint">
-					Baru saja membayar? Status bisa membutuhkan beberapa saat — ketuk “Perbarui status”.
+					Baru saja membayar? Status bisa membutuhkan beberapa saat, ketuk “Perbarui status”.
 				</p>
 			{/if}
 			<div class="modal-actions">

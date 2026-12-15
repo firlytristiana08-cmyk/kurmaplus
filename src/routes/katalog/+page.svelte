@@ -61,7 +61,7 @@
 </script>
 
 <svelte:head>
-	<title>Katalog Kurma Premium — KURMAPLUS</title>
+	<title>Katalog Kurma Premium | KURMAPLUS</title>
 	<meta
 		name="description"
 		content="Katalog kurma premium KURMAPLUS: Sukari, Ajwa Madinah, Tunisia, Ruthob, dan pilihan lainnya. Tersedia voucher promo pemesan pertama dan bundling."
@@ -70,7 +70,7 @@
 	<meta property="og:type" content="website" />
 	<meta property="og:site_name" content={SITE_NAME} />
 	<meta property="og:locale" content="id_ID" />
-	<meta property="og:title" content="Katalog Kurma Premium — KURMAPLUS" />
+	<meta property="og:title" content="Katalog Kurma Premium | KURMAPLUS" />
 	<meta
 		property="og:description"
 		content="Katalog kurma premium KURMAPLUS: Sukari, Ajwa Madinah, Tunisia, Ruthob, dan pilihan lainnya. Tersedia voucher promo pemesan pertama dan bundling."
@@ -78,7 +78,7 @@
 	<meta property="og:url" content={canonicalUrl('/katalog')} />
 	<meta property="og:image" content={DEFAULT_OG_IMAGE} />
 	<meta name="twitter:card" content="summary_large_image" />
-	<meta name="twitter:title" content="Katalog Kurma Premium — KURMAPLUS" />
+	<meta name="twitter:title" content="Katalog Kurma Premium | KURMAPLUS" />
 	<meta
 		name="twitter:description"
 		content="Katalog kurma premium KURMAPLUS: Sukari, Ajwa Madinah, Tunisia, Ruthob, dan pilihan lainnya. Tersedia voucher promo pemesan pertama dan bundling."
@@ -109,7 +109,7 @@
 						<div class="promo-copy">
 							<div class="promo-top">
 								<span class="promo-pill">Pemesan Pertama</span>
-								<span class="promo-cta">Klaim di Checkout →</span>
+								<span class="promo-cta">Klaim di Checkout</span>
 							</div>
 							<div class="promo-hero-line">
 								<span class="promo-big-pct">{data.promo.percent}%</span>
@@ -128,7 +128,7 @@
 						<div class="promo-copy">
 							<div class="promo-top">
 								<span class="promo-pill promo-pill-olive">Paket Bundling</span>
-								<span class="promo-cta">Klaim di Checkout →</span>
+								<span class="promo-cta">Klaim di Checkout</span>
 							</div>
 							<div class="promo-hero-line">
 								<span class="promo-big-pct">{data.bundlingPromo.percent}%</span>
@@ -381,10 +381,8 @@
 		align-items: center;
 		padding: 0.1875rem 0.625rem;
 		border-radius: 999px;
-		background: rgba(255, 250, 242, 0.18);
+		background: rgba(36, 23, 16, 0.42);
 		border: 1px solid rgba(255, 250, 242, 0.34);
-		-webkit-backdrop-filter: blur(6px);
-		backdrop-filter: blur(6px);
 		color: #fffaf2;
 		font-size: 0.6875rem;
 		font-weight: 700;

@@ -204,7 +204,7 @@ a.row:hover {
 	display: inline-flex;
 	align-items: center;
 	gap: 0.3125rem;
-	color: var(--redup-lemah);
+	color: var(--redup);
 }
 
 .stepchain .step.is-done {
@@ -216,7 +216,7 @@ a.row:hover {
 }
 
 .stepchain .sep {
-	color: var(--redup-lemah);
+	color: var(--redup);
 }
 
 /* Riwayat perubahan. */
@@ -409,7 +409,7 @@ a.row:hover {
 	flex: 1 1 100%;
 }
 
-/* ===== Anti-geser: tata letak admin tidak pernah bergeser kanan-kiri. ===== */
+/* Anti-geser: tata letak admin tidak bergeser kanan-kiri. */
 
 /* Spasi vertikal seragam untuk setiap box/card agar rapi (tidak menempel).
    Ter-scope .admin-scope supaya tidak bocor ke halaman portal pelanggan. */
@@ -580,7 +580,7 @@ h3,
 	}
 }
 
-/* ===== Tajuk atas portal admin — senada navbar portal pelanggan. ===== */
+/* Tajuk atas portal admin, senada navbar portal pelanggan. */
 .admin-top {
 	position: sticky;
 	top: 0;
@@ -863,11 +863,7 @@ button.is-busy::after {
 	justify-content: center;
 }
 
-/* ===== Kartu varian produk (audit S-1) =====
-   Setiap varian punya tiga formulir (ubah / sesuaikan stok / hapus). Dulu
-   ketiganya bertumpuk dalam satu .row berbalik arah dengan 8 inline style,
-   sehingga label dan tombol tidak punya jarak yang konsisten. Sekarang:
-   isi di atas, aksi hapus di kaki kartu dengan pemisah. */
+/* Kartu varian produk (audit S-1): isi di atas, aksi hapus di kaki kartu. */
 .variant-card {
 	display: flex;
 	flex-direction: column;

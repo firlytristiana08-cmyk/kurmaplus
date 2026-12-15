@@ -39,7 +39,7 @@
 	{#each products as product (product.id)}
 		<a class="surface product-line" href={`/admin/produk/${product.id}`}>
 			{#if product.photo}
-				<img class="photo-thumb" src={product.photo} alt="" />
+				<img class="photo-thumb" src={product.photo} alt="" width="64" height="64" />
 			{/if}
 			<div class="row-main">
 				<div class="row-l1">
