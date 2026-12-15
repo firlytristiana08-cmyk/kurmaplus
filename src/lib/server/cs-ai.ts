@@ -4,7 +4,12 @@ import type { BundlingPromoConfig, FirstOrderPromoConfig } from "./promo";
 
 export const MAX_CHAT_HISTORY = 6;
 export const MAX_USER_MESSAGE_CHARS = 300;
-const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+const FALLBACK_GEMINI_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-2.5-flash-lite",
+  "gemini-3.5-flash",
+];
 const GEMINI_TIMEOUT_MS = 12_000;
 
 export interface ChatTurn {
@@ -164,8 +169,7 @@ export async function askStoreAssistant(params: {
   }
 
   const primaryModel = (params.model ?? process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL).trim();
-  const modelsToTry =
-    primaryModel === "gemini-2.0-flash" ? [primaryModel] : [primaryModel, "gemini-2.0-flash"];
+  const modelsToTry = Array.from(new Set([primaryModel, ...FALLBACK_GEMINI_MODELS]));
   const fetchFn = params.fetchFn ?? fetch;
 
   let lastError = "Gemini API gagal merespons.";
@@ -182,7 +186,6 @@ export async function askStoreAssistant(params: {
       generationConfig: {
         temperature: 0.4,
         maxOutputTokens: 450,
-        ...(model.includes("2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
     };
 
