@@ -155,7 +155,7 @@ describe("sendCustomerPaidEmail", () => {
 });
 
 describe("sendOwnerPaidEmail", () => {
-  it("mengirim notifikasi lunas dari admin@kurmaplus.com ke hasbidiqi16@gmail.com", async () => {
+  it("mengirim notifikasi lunas dari admin@kurmaplus.com ke email pemilik via konfigurasi", async () => {
     const content = buildOwnerPaidEmail(sampleOrder(), { baseUrl: "https://kurmaplus.com" });
     expect(content.subject).toContain("NGUE9SYN");
     expect(content.html).toContain("https://kurmaplus.com/admin/pesanan/NGUE9SYN");
@@ -166,6 +166,7 @@ describe("sendOwnerPaidEmail", () => {
     );
     const ok = await sendOwnerPaidEmail(sampleOrder(), {
       baseUrl: "https://kurmaplus.com",
+      ownerEmail: "owner@example.com",
       apiKey: "re_test_123",
       fetchFn: fetchSpy as unknown as typeof fetch,
     });
@@ -173,7 +174,16 @@ describe("sendOwnerPaidEmail", () => {
     const [, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
     const payload = JSON.parse(String(init.body)) as Record<string, unknown>;
     expect(payload.from).toBe("KURMAPLUS <admin@kurmaplus.com>");
-    expect(payload.to).toEqual(["hasbidiqi16@gmail.com"]);
+    expect(payload.to).toEqual(["owner@example.com"]);
     expect(payload.reply_to).toBe("ahmad@example.com");
+
+    expect(
+      await sendOwnerPaidEmail(sampleOrder(), {
+        baseUrl: "https://kurmaplus.com",
+        ownerEmail: "",
+        apiKey: "re_test_123",
+        fetchFn: fetchSpy as unknown as typeof fetch,
+      }),
+    ).toBe(false);
   });
 });

@@ -36,6 +36,7 @@
 
 <svelte:head>
 	<title>Lacak pesanan — KURMAPLUS</title>
+	<meta name="robots" content="noindex, nofollow" />
 	<meta name="description" content="Cek status pesanan dengan kode pesanan atau No. invoice Anda." />
 </svelte:head>
 

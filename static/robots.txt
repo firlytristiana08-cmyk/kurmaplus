@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /checkout
+Disallow: /keranjang
+Disallow: /pesanan/
+Disallow: /lacak
+
+Sitemap: https://kurmaplus.com/sitemap.xml

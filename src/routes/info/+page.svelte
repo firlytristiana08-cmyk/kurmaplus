@@ -1,6 +1,7 @@
 <script lang="ts">
 	import PageFooter from '#lib/components/PageFooter.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { DEFAULT_OG_IMAGE, SITE_NAME, canonicalUrl } from '#lib/seo';
 
 	const OWNER_WHATSAPP = '6281287350024';
 	const WHATSAPP_URL = `https://wa.me/${OWNER_WHATSAPP}?text=${encodeURIComponent(
@@ -29,6 +30,14 @@
 <svelte:head>
 	<title>Cara pesan — KURMAPLUS</title>
 	<meta name="description" content="Cara pesan, jadwal kirim, ongkir, dan kontak KURMAPLUS." />
+	<link rel="canonical" href={canonicalUrl('/info')} />
+	<meta property="og:type" content="website" />
+	<meta property="og:site_name" content={SITE_NAME} />
+	<meta property="og:locale" content="id_ID" />
+	<meta property="og:title" content="Cara pesan — KURMAPLUS" />
+	<meta property="og:description" content="Cara pesan, jadwal kirim, ongkir, dan kontak KURMAPLUS." />
+	<meta property="og:url" content={canonicalUrl('/info')} />
+	<meta property="og:image" content={DEFAULT_OG_IMAGE} />
 </svelte:head>
 
 <PageHeader />

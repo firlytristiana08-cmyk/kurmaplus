@@ -6,6 +6,7 @@
 	import PageFooter from '#lib/components/PageFooter.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Toast from '#lib/components/Toast.svelte';
+	import { DEFAULT_OG_IMAGE, SITE_NAME, canonicalUrl } from '#lib/seo';
 	import type { KatalogData } from './+page.server';
 
 	let { data }: { data: KatalogData } = $props();
@@ -60,8 +61,29 @@
 </script>
 
 <svelte:head>
-	<title>Katalog — KURMAPLUS</title>
-	<meta name="description" content="Tiga kurma pilihan: sukari, ajwa, dan tunisia. Lihat harga dan ukuran." />
+	<title>Katalog Kurma Premium — KURMAPLUS</title>
+	<meta
+		name="description"
+		content="Katalog kurma premium KURMAPLUS: Sukari, Ajwa Madinah, Tunisia, Ruthob, dan pilihan lainnya. Tersedia voucher promo pemesan pertama dan bundling."
+	/>
+	<link rel="canonical" href={canonicalUrl('/katalog')} />
+	<meta property="og:type" content="website" />
+	<meta property="og:site_name" content={SITE_NAME} />
+	<meta property="og:locale" content="id_ID" />
+	<meta property="og:title" content="Katalog Kurma Premium — KURMAPLUS" />
+	<meta
+		property="og:description"
+		content="Katalog kurma premium KURMAPLUS: Sukari, Ajwa Madinah, Tunisia, Ruthob, dan pilihan lainnya. Tersedia voucher promo pemesan pertama dan bundling."
+	/>
+	<meta property="og:url" content={canonicalUrl('/katalog')} />
+	<meta property="og:image" content={DEFAULT_OG_IMAGE} />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:title" content="Katalog Kurma Premium — KURMAPLUS" />
+	<meta
+		name="twitter:description"
+		content="Katalog kurma premium KURMAPLUS: Sukari, Ajwa Madinah, Tunisia, Ruthob, dan pilihan lainnya. Tersedia voucher promo pemesan pertama dan bundling."
+	/>
+	<meta name="twitter:image" content={DEFAULT_OG_IMAGE} />
 </svelte:head>
 
 <PageHeader />

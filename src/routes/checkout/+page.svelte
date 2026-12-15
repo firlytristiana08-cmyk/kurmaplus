@@ -795,6 +795,7 @@
 
 <svelte:head>
 	<title>Checkout — KURMAPLUS</title>
+	<meta name="robots" content="noindex, nofollow" />
 	<meta name="description" content="Isi data pengiriman, pilih pengiriman dan tanggal kirim, lalu bayar." />
 </svelte:head>
 

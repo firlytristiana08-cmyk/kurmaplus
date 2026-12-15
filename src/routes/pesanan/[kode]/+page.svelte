@@ -122,6 +122,7 @@
 
 <svelte:head>
 	<title>Pesanan {order.code} — KURMAPLUS</title>
+	<meta name="robots" content="noindex, nofollow" />
 	<meta name="description" content="Status pesanan KURMAPLUS Anda." />
 </svelte:head>
 

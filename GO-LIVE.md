@@ -16,7 +16,7 @@ Status terakhir diperiksa: 22 November 2026.
 | Aplikasi produksi | Worker `kurmaplus` → `https://kurmaplus.com` |
 | Database | Supabase `dmwtrtcehxjcweoanbsx` lewat Hyperdrive `HYPERDRIVE` |
 | Katalog & pesanan | Stabil (pool `pg` per pakai, gagal koneksi tidak dikunci) |
-| Login admin | 1 email terdaftar di `admin_users`: `hasbidiqi16@gmail.com` |
+| Login admin | 1 email pemilik terdaftar di `admin_users` |
 | Produk | 3 produk, 9 varian |
 | Pengaman DOKU | Fail-closed: produksi wajib `DOKU_BASE_URL` eksplisit |
 
@@ -33,6 +33,7 @@ Cloudflare → Workers & Pages → **kurmaplus** → Settings → Variables and 
 | `DOKU_SECRET_KEY` | production | idem |
 | `DOKU_BASE_URL` | `https://api.doku.com` | **Pembayaran daring dimatikan** (pengaman fail-closed) |
 | `SUPABASE_DB_PASSWORD` | kata sandi database Supabase | Aplikasi tidak bisa membaca/menulis data |
+| `OWNER_NOTIFY_EMAIL` | email pribadi pemilik toko | Notifikasi email pesanan lunas ke pemilik dilewati |
 
 Bukan rahasia — sudah ada di `wrangler.jsonc`: `SUPABASE_URL`,
 `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_PROJECT_REF`, `PUBLIC_BASE_URL`,

@@ -8,6 +8,14 @@ import { goto } from '$app/navigation';
 	import { stickyBar } from '#lib/sticky-bar';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { focusDialog } from '#lib/focus-dialog';
+	import {
+		DEFAULT_OG_IMAGE,
+		SITE_NAME,
+		SITE_ORIGIN,
+		buildProductJsonLd,
+		canonicalUrl,
+		safeJsonLd,
+	} from '#lib/seo';
 	import type { ProductData } from './+page.server';
 
 	let { data }: { data: ProductData } = $props();
@@ -23,6 +31,29 @@ import { goto } from '$app/navigation';
 	let cartDialog = $state(false);
 
 	const product = $derived(data.product);
+	const productUrl = $derived(canonicalUrl(`/kurma/${encodeURIComponent(product.slug)}`));
+	const productDesc = $derived(
+		`${product.name} (${formatWeight(product.weightGrams)}) — ${formatRupiah(product.priceIdr)}. ${product.description.slice(0, 120)}`,
+	);
+	const productImage = $derived(
+		data.photos[0]?.src
+			? data.photos[0].src.startsWith('http')
+				? data.photos[0].src
+				: `${SITE_ORIGIN}${data.photos[0].src}`
+			: DEFAULT_OG_IMAGE,
+	);
+	const productLd = $derived(
+		`<script type="application/ld+json">${safeJsonLd(
+			buildProductJsonLd({
+				name: product.name,
+				slug: product.slug,
+				description: product.description,
+				priceIdr: product.priceIdr,
+				stock: product.stock,
+				imageUrl: productImage,
+			}),
+		)}<\/script>`,
+	);
 
 	$effect(() => {
 		cart.hydrate();
@@ -103,7 +134,20 @@ import { goto } from '$app/navigation';
 
 <svelte:head>
 	<title>{product.name} — KURMAPLUS</title>
-	<meta name="description" content={`${product.name}. ${product.description.slice(0, 120)}`} />
+	<meta name="description" content={productDesc} />
+	<link rel="canonical" href={productUrl} />
+	<meta property="og:type" content="product" />
+	<meta property="og:site_name" content={SITE_NAME} />
+	<meta property="og:locale" content="id_ID" />
+	<meta property="og:title" content={`${product.name} — KURMAPLUS`} />
+	<meta property="og:description" content={productDesc} />
+	<meta property="og:url" content={productUrl} />
+	<meta property="og:image" content={productImage} />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:title" content={`${product.name} — KURMAPLUS`} />
+	<meta name="twitter:description" content={productDesc} />
+	<meta name="twitter:image" content={productImage} />
+	{@html productLd}
 </svelte:head>
 
 <PageHeader />

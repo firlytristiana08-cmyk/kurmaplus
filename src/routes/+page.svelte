@@ -1,14 +1,36 @@
 <script lang="ts">
-	// Layar masuk (splash) — tampilan persis mockup yang disetujui pengguna.
+	import {
+		DEFAULT_OG_IMAGE,
+		SITE_NAME,
+		buildStoreJsonLd,
+		canonicalUrl,
+		safeJsonLd,
+	} from '#lib/seo';
+
+	const pageTitle = 'KURMAPLUS — Manisnya Sunnah, Berkahnya Ramadhan';
+	const pageDesc =
+		'Toko kurma premium pilihan: Sukari, Ajwa Madinah, Tunisia, Ruthob, dan lainnya. Pesan online mudah dengan voucher promo, kirim cepat ke Jabodetabek.';
+	const pageUrl = canonicalUrl('/');
+	const storeLd = `<script type="application/ld+json">${safeJsonLd(buildStoreJsonLd())}<\/script>`;
 </script>
 
 <svelte:head>
-	<title>KURMAPLUS — Manisnya Sunnah, Berkahnya Ramadhan</title>
-	<meta
-		name="description"
-		content="Toko kurma sukari, ajwa, dan tunisia. Pesan dari HP, dikirim ke Jabodetabek lewat COD, Grab, atau Gojek."
-	/>
+	<title>{pageTitle}</title>
+	<meta name="description" content={pageDesc} />
+	<link rel="canonical" href={pageUrl} />
+	<meta property="og:type" content="website" />
+	<meta property="og:site_name" content={SITE_NAME} />
+	<meta property="og:locale" content="id_ID" />
+	<meta property="og:title" content={pageTitle} />
+	<meta property="og:description" content={pageDesc} />
+	<meta property="og:url" content={pageUrl} />
+	<meta property="og:image" content={DEFAULT_OG_IMAGE} />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:title" content={pageTitle} />
+	<meta name="twitter:description" content={pageDesc} />
+	<meta name="twitter:image" content={DEFAULT_OG_IMAGE} />
 	<meta name="theme-color" content="#241710" />
+	{@html storeLd}
 	<link
 		rel="preload"
 		href="/images/new-bg-hp.avif"

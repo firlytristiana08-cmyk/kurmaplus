@@ -12,7 +12,6 @@ import { getOrderByCode, getSettings, type OrderDetail } from "./db";
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 const DEFAULT_FROM = "KURMAPLUS <admin@kurmaplus.com>";
 const DEFAULT_REPLY_TO = "admin@kurmaplus.com";
-export const DEFAULT_OWNER_NOTIFY_EMAIL = "hasbidiqi16@gmail.com";
 const SEND_TIMEOUT_MS = 4500;
 
 export interface CustomerEmailContent {
@@ -329,11 +328,7 @@ export async function sendOwnerPaidEmail(
   order: OrderDetail,
   options: SendOwnerEmailOptions,
 ): Promise<boolean> {
-  const recipient = (
-    options.ownerEmail ??
-    process.env.OWNER_NOTIFY_EMAIL ??
-    DEFAULT_OWNER_NOTIFY_EMAIL
-  ).trim();
+  const recipient = (options.ownerEmail ?? process.env.OWNER_NOTIFY_EMAIL ?? "").trim();
   const apiKey = (options.apiKey ?? process.env.RESEND_API_KEY ?? "").trim();
   if (recipient === "" || apiKey === "") return false;
 
