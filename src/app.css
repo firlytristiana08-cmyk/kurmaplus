@@ -1,33 +1,32 @@
 /* Token desain PRD + warna mockup yang disetujui pengguna (lihat DECISIONS.md).
-   Tipografi: Young Serif untuk judul, Figtree untuk isi — keduanya di-host
-   sendiri (tanpa permintaan ke pihak luar). */
+   Tipografi: Sora untuk seluruh judul dan isi, di-host sendiri di static/fonts/. */
 @font-face {
-	font-family: 'Figtree';
+	font-family: 'Sora';
 	font-style: normal;
 	font-weight: 400;
 	font-display: swap;
-	src: url('/fonts/figtree-latin-400-normal.woff2') format('woff2');
+	src: url('/fonts/sora-latin-400-normal.woff2') format('woff2');
 }
 @font-face {
-	font-family: 'Figtree';
+	font-family: 'Sora';
+	font-style: normal;
+	font-weight: 600;
+	font-display: swap;
+	src: url('/fonts/sora-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+	font-family: 'Sora';
 	font-style: normal;
 	font-weight: 700;
 	font-display: swap;
-	src: url('/fonts/figtree-latin-700-normal.woff2') format('woff2');
+	src: url('/fonts/sora-latin-700-normal.woff2') format('woff2');
 }
 @font-face {
-	font-family: 'Figtree';
+	font-family: 'Sora';
 	font-style: normal;
 	font-weight: 800;
 	font-display: swap;
-	src: url('/fonts/figtree-latin-800-normal.woff2') format('woff2');
-}
-@font-face {
-	font-family: 'Young Serif';
-	font-style: normal;
-	font-weight: 400;
-	font-display: swap;
-	src: url('/fonts/young-serif-latin-400-normal.woff2') format('woff2');
+	src: url('/fonts/sora-latin-800-normal.woff2') format('woff2');
 }
 
 :root {
@@ -59,7 +58,7 @@
 
 	color: var(--ink);
 	background: var(--paper);
-	font-family: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	font-family: 'Sora', system-ui, -apple-system, 'Segoe UI', sans-serif;
 	font-size: 16px;
 	line-height: 1.55;
 	-webkit-font-smoothing: antialiased;
@@ -112,9 +111,10 @@ body {
 h1,
 h2,
 h3 {
-	font-family: 'Young Serif', Georgia, serif;
-	font-weight: 400;
+	font-family: 'Sora', system-ui, sans-serif;
+	font-weight: 700;
 	line-height: 1.25;
+	letter-spacing: -0.015em;
 	color: var(--ink);
 	margin: 0 0 0.5rem;
 }

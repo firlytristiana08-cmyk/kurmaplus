@@ -322,15 +322,16 @@
 		background: var(--olive);
 		border: 1.5px solid rgba(255, 250, 242, 0.28);
 		color: var(--card);
-		font-family: 'Young Serif', Georgia, serif;
+		font-family: 'Sora', system-ui, sans-serif;
+		font-weight: 800;
 		font-size: 1rem;
 	}
 
 	.cs-head h2 {
 		margin: 0;
-		font-family: 'Young Serif', Georgia, serif;
+		font-family: 'Sora', system-ui, sans-serif;
 		font-size: 0.9375rem;
-		font-weight: 400;
+		font-weight: 700;
 		line-height: 1.2;
 		color: var(--card);
 	}

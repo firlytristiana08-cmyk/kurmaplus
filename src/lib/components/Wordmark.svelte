@@ -17,7 +17,7 @@
 <style>
 	.wordmark {
 		margin: 0;
-		font-family: 'Figtree', system-ui, sans-serif;
+		font-family: 'Sora', system-ui, sans-serif;
 		font-weight: 800;
 		font-size: 1.125rem;
 		letter-spacing: -0.01em;
@@ -25,7 +25,7 @@
 	}
 
 	h1.wordmark {
-		font-family: 'Figtree', system-ui, sans-serif;
+		font-family: 'Sora', system-ui, sans-serif;
 		font-weight: 800;
 		font-size: 1.375rem;
 	}

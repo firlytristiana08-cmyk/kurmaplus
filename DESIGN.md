@@ -99,18 +99,18 @@ tanpa alasan.
 
 ## 3. Tipografi
 
-Dua muka huruf, **di-host sendiri** (`/fonts/*.woff2`, tanpa permintaan ke pihak
+Satu muka huruf (**Sora**), **di-host sendiri** (`/fonts/*.woff2`, tanpa permintaan ke pihak
 luar — penting untuk privasi dan kecepatan).
 
 | Peran | Muka huruf | Berat | Ukuran |
 |---|---|---|---|
-| Judul (`h1`–`h3`) | **Young Serif** | 400 | h1 25 px · h2 20 px · h3 17 px |
-| Isi, label, tombol | **Figtree** | 400 / 700 / 800 | dasar 16 px, `line-height` 1.55 |
+| Judul (`h1`–`h3`) | **Sora** | 700 | h1 25 px · h2 20 px · h3 17 px |
+| Isi, label, tombol | **Sora** | 400 / 600 / 700 / 800 | dasar 16 px, `line-height` 1.55 |
 
 Aturan:
 
-- **Judul selalu tegak.** Tidak ada judul serif miring — itu penanda template AI.
-- **Jangan tambah muka huruf ketiga.** Dua sudah cukup dan keduanya berkarakter.
+- **Judul selalu tegak dan rapi.**
+- **Jangan tambah muka huruf lain.** Satu keluarga Sora menjaga konsistensi modern.
 - **Ukuran isi tidak pernah di bawah 14 px**; teks isi ideal 16 px.
 - **Teks fungisional minimal 12 px.** 11 px (bilah tab) adalah batas bawah yang
   ditoleransi, tidak boleh ditiru untuk hal baru.

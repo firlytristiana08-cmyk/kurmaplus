@@ -220,7 +220,8 @@
 
 	.cal-title {
 		margin: 0;
-		font-family: 'Young Serif', Georgia, serif;
+		font-family: 'Sora', system-ui, sans-serif;
+		font-weight: 700;
 		font-size: 1.0625rem;
 		color: var(--ink);
 		text-transform: capitalize;

@@ -232,7 +232,7 @@
 	.wordmark {
 		margin: 0;
 		color: var(--ink);
-		font-family: 'Figtree', system-ui, sans-serif;
+		font-family: 'Sora', system-ui, sans-serif;
 		font-size: 1.25rem;
 		font-weight: 800;
 		line-height: 1.15;
@@ -246,10 +246,11 @@
 	.tagline {
 		margin: 0.25rem 0 0;
 		color: var(--ink);
-		font-family: 'Figtree', system-ui, sans-serif;
-		font-size: 0.8125rem;
+		font-family: 'Sora', system-ui, sans-serif;
+		font-size: clamp(0.6875rem, 2.9vw, 0.75rem);
 		font-weight: 400;
 		line-height: 1.35;
+		white-space: nowrap;
 	}
 
 	/* Tombol utama memakai `.btn` global (radius, bayangan, keadaan aktif,

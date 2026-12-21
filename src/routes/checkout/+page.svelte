@@ -1381,7 +1381,7 @@
 		border-radius: 999px;
 		background: var(--sand);
 		color: var(--ink);
-		font-family: 'Figtree', system-ui, sans-serif;
+		font-family: 'Sora', system-ui, sans-serif;
 		font-size: 0.8125rem;
 		font-weight: 800;
 		font-variant-numeric: tabular-nums;

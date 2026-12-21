@@ -410,9 +410,9 @@
 	}
 
 	.promo-big-pct {
-		font-family: 'Young Serif', Georgia, serif;
+		font-family: 'Sora', system-ui, sans-serif;
 		font-size: 2.125rem;
-		font-weight: 400;
+		font-weight: 800;
 		color: #fffaf2;
 		letter-spacing: -0.03em;
 	}
@@ -426,7 +426,8 @@
 
 	.promo-copy h2 {
 		margin: 0;
-		font-family: 'Young Serif', Georgia, serif;
+		font-family: 'Sora', system-ui, sans-serif;
+		font-weight: 700;
 		font-size: 1rem;
 		line-height: 1.25;
 		color: #fffaf2;
