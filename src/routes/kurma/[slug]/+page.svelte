@@ -437,6 +437,15 @@ import { goto } from '$app/navigation';
 		background: var(--card);
 		color: var(--ink);
 		cursor: pointer;
+		transition:
+			border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+			background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+			transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+
+	.qty-btn:active:not(:disabled) {
+		transform: scale(0.95);
+		background: var(--sand);
 	}
 
 	.qty-btn:disabled {
@@ -631,6 +640,7 @@ import { goto } from '$app/navigation';
 		align-items: center;
 		justify-content: center;
 		padding: 1.25rem;
+		animation: dialog-fade-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 	}
 
 	.dialog-box {
@@ -642,6 +652,35 @@ import { goto } from '$app/navigation';
 		display: flex;
 		flex-direction: column;
 		gap: 0.75rem;
+		transform-origin: bottom center;
+		animation: dialog-rise-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+
+	@keyframes dialog-fade-in {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+
+	@keyframes dialog-rise-in {
+		from {
+			opacity: 0;
+			transform: translateY(12px) scale(0.96);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0) scale(1);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.cart-dialog,
+		.dialog-box {
+			animation: none;
+		}
 	}
 
 	.dialog-box h2 {

@@ -42,8 +42,8 @@
 		class="toast-wrap"
 		role="status"
 		aria-live="polite"
-		in:scale={{ duration: 160, start: 0.94, easing: cubicOut }}
-		out:fade={{ duration: 140 }}
+		in:scale={{ duration: 220, start: 0.94, easing: cubicOut }}
+		out:fade={{ duration: 180, easing: cubicOut }}
 	>
 		<p class="toast" class:error={nada === 'error'}>
 			{#if nada === 'ok'}

@@ -79,8 +79,8 @@
 		<a class="btn" href="/katalog">Pilih kurma</a>
 	{:else}
 		<ul class="cart-list">
-			{#each rows as row (row.item.productId)}
-				<li class="cart-row">
+			{#each rows as row, index (row.item.productId)}
+				<li class="cart-row" style={`--stagger: ${Math.min(index, 7)};`}>
 					<img
 						class="thumb"
 						src={row.photo}
@@ -172,6 +172,25 @@
 		row-gap: 0.375rem;
 		padding: 1rem 0;
 		border-bottom: 1px solid var(--sand);
+		animation: cart-row-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+		animation-delay: calc(var(--stagger, 0) * 45ms);
+	}
+
+	@keyframes cart-row-in {
+		from {
+			opacity: 0;
+			transform: translateY(8px);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.cart-row {
+			animation: none;
+		}
 	}
 
 	.thumb {
@@ -235,6 +254,15 @@
 		font-weight: 700;
 		color: var(--ink);
 		cursor: pointer;
+		transition:
+			border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+			background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+			transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+
+	.qty-btn:active:not(:disabled) {
+		transform: scale(0.95);
+		background: var(--sand);
 	}
 
 	.qty-btn:disabled {
@@ -259,6 +287,11 @@
 		font-weight: 700;
 		cursor: pointer;
 		text-decoration: underline;
+		transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 200ms ease-out;
+	}
+
+	.remove-btn:active {
+		transform: scale(0.96);
 	}
 
 	/* Angka tabular + lebar minimum tetap: nominal tidak bergeser kiri-kanan

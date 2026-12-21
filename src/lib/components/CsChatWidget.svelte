@@ -225,7 +225,9 @@
 		letter-spacing: 0.01em;
 		cursor: pointer;
 		box-shadow: 0 8px 22px rgba(36, 23, 16, 0.22);
-		transition: transform 150ms ease, box-shadow 150ms ease;
+		transition:
+			transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+			box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
 	}
 
 	.cs-fab:hover {
@@ -234,7 +236,7 @@
 	}
 
 	.cs-fab:active {
-		transform: scale(0.97);
+		transform: scale(0.96);
 	}
 
 	.cs-fab-dot {
@@ -254,6 +256,7 @@
 		align-items: flex-end;
 		justify-content: center;
 		padding: 0.75rem;
+		animation: cs-backdrop-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 	}
 
 	.cs-panel {
@@ -268,6 +271,28 @@
 		flex-direction: column;
 		overflow: hidden;
 		box-shadow: 0 22px 54px rgba(36, 23, 16, 0.28);
+		transform-origin: bottom right;
+		animation: cs-panel-in 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+
+	@keyframes cs-backdrop-in {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+
+	@keyframes cs-panel-in {
+		from {
+			opacity: 0;
+			transform: translateY(12px) scale(0.92);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0) scale(1);
+		}
 	}
 
 	.cs-head {
@@ -464,7 +489,14 @@
 		font-size: 0.8125rem;
 		font-weight: 700;
 		cursor: pointer;
-		transition: border-color 140ms ease, background 140ms ease;
+		transition:
+			border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+			background 220ms cubic-bezier(0.22, 1, 0.36, 1),
+			transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+
+	.cs-chip:active:not(:disabled) {
+		transform: scale(0.96);
 	}
 
 	.cs-chip:hover:not(:disabled) {
@@ -528,7 +560,9 @@
 		background: var(--olive);
 		color: var(--card);
 		cursor: pointer;
-		transition: opacity 140ms ease, transform 120ms ease;
+		transition:
+			opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+			transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
 	}
 
 	.cs-send svg {
@@ -537,7 +571,7 @@
 	}
 
 	.cs-send:active:not(:disabled) {
-		transform: scale(0.94);
+		transform: scale(0.96);
 	}
 
 	.cs-send:disabled {
@@ -551,6 +585,10 @@
 		.cs-input-wrap,
 		.cs-send {
 			transition: none;
+		}
+		.cs-backdrop,
+		.cs-panel {
+			animation: none;
 		}
 		.cs-typing span {
 			animation: none;

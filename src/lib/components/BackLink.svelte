@@ -68,6 +68,11 @@
 		font-size: 0.9375rem;
 		font-weight: 700;
 		text-decoration: none;
+		transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+
+	.back-link:active {
+		transform: scale(0.96);
 	}
 
 	.back-link:hover {

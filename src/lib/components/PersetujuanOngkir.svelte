@@ -79,6 +79,7 @@
 		align-items: center;
 		justify-content: center;
 		padding: 1.25rem;
+		animation: ongkir-fade-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 	}
 
 	.modal-kotak {
@@ -93,6 +94,35 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.875rem;
+		transform-origin: bottom center;
+		animation: ongkir-rise-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+
+	@keyframes ongkir-fade-in {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+
+	@keyframes ongkir-rise-in {
+		from {
+			opacity: 0;
+			transform: translateY(12px) scale(0.96);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0) scale(1);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.modal-backdrop,
+		.modal-kotak {
+			animation: none;
+		}
 	}
 
 	/* Animasi kurir bergaya ilustrasi halaman utama KURMAPLUS. */

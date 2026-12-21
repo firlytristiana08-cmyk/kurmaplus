@@ -154,10 +154,10 @@
 	<h1 id="produk-katalog" class="katalog-heading">Pilih produk</h1>
 
 	<ul class="varian-list">
-		{#each data.kartu as kartu (kartu.productId)}
+		{#each data.kartu as kartu, index (kartu.productId)}
 			{@const nama = kartu.productName}
 			{@const kosong = habis(kartu.stock)}
-			<li>
+			<li style={`--stagger: ${Math.min(index, 7)};`}>
 				<!-- Seluruh area card adalah tautan ke halaman produk. Tombol "+"
 				     berada DI DALAM tautan dan menghentikan propagasi, supaya satu
 				     ketukan tidak memicu dua hal sekaligus. -->
@@ -458,6 +458,28 @@
 		gap: 0.625rem;
 	}
 
+	.varian-list > li {
+		animation: kartu-masuk 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+		animation-delay: calc(var(--stagger, 0) * 45ms);
+	}
+
+	@keyframes kartu-masuk {
+		from {
+			opacity: 0;
+			transform: translateY(8px);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.varian-list > li {
+			animation: none;
+		}
+	}
+
 	.kartu {
 		display: grid;
 		grid-template-columns: 7rem 1fr auto;
@@ -469,6 +491,13 @@
 		border-radius: var(--radius-l);
 		color: var(--ink);
 		text-decoration: none;
+		transition:
+			border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+			transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+
+	.kartu:active {
+		transform: scale(0.985);
 	}
 
 	.kartu:hover {
@@ -586,6 +615,13 @@
 		background: var(--rust);
 		color: #fff;
 		cursor: pointer;
+		transition:
+			filter 220ms cubic-bezier(0.22, 1, 0.36, 1),
+			transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+
+	.tambah:active:not(:disabled) {
+		transform: scale(0.96);
 	}
 
 	.tambah:hover:not(:disabled) {

@@ -1549,6 +1549,7 @@
 		align-items: center;
 		justify-content: center;
 		padding: 1.25rem;
+		animation: modal-fade-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 	}
 
 	.voucher-modal {
@@ -1563,6 +1564,28 @@
 		display: grid;
 		gap: 0.875rem;
 		box-shadow: 0 18px 42px rgba(36, 23, 16, 0.22);
+		transform-origin: bottom center;
+		animation: modal-rise-in 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+
+	@keyframes modal-fade-in {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+
+	@keyframes modal-rise-in {
+		from {
+			opacity: 0;
+			transform: translateY(14px) scale(0.96);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0) scale(1);
+		}
 	}
 
 	.voucher-modal h2 {
@@ -1586,7 +1609,15 @@
 		border-radius: var(--radius-m);
 		background: linear-gradient(135deg, var(--card) 0%, var(--paper) 100%);
 		cursor: pointer;
-		transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+		transition:
+			border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+			background 220ms cubic-bezier(0.22, 1, 0.36, 1),
+			box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+			transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+
+	.voucher-option:not(.is-disabled):active {
+		transform: scale(0.96);
 	}
 
 	.voucher-option:not(.is-disabled):hover {
@@ -1763,6 +1794,12 @@
 		font-weight: 700;
 		cursor: pointer;
 		white-space: nowrap;
+		transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 200ms ease-out;
+	}
+
+	.btn-otp:active:not(:disabled),
+	.btn-otp-outline:active:not(:disabled) {
+		transform: scale(0.96);
 	}
 
 	.btn-otp {

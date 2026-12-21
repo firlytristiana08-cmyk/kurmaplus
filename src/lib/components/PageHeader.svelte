@@ -81,6 +81,11 @@
 		position: relative;
 		width: 48px;
 		justify-content: center;
+		transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), color 200ms ease-out;
+	}
+
+	.cart-link:active {
+		transform: scale(0.95);
 	}
 
 	.cart-link:hover {
