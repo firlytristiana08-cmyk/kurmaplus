@@ -91,10 +91,13 @@
 		type="button"
 		class="cs-fab"
 		aria-label="Buka Asisten KURMAPLUS"
+		title="Asisten KURMAPLUS"
 		onclick={openChat}
 	>
+		<svg class="cs-fab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+			<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+		</svg>
 		<span class="cs-fab-dot" aria-hidden="true"></span>
-		<span>Asisten KURMAPLUS</span>
 	</button>
 {:else}
 	<div
@@ -212,39 +215,44 @@
 		z-index: 45;
 		display: inline-flex;
 		align-items: center;
-		gap: 0.5rem;
-		min-height: 44px;
-		padding: 0.55rem 1rem;
+		justify-content: center;
+		width: 52px;
+		height: 52px;
+		padding: 0;
 		border: 1px solid rgba(255, 250, 242, 0.28);
 		border-radius: 999px;
 		background: var(--olive);
 		color: var(--card);
-		font-family: inherit;
-		font-size: 0.8125rem;
-		font-weight: 700;
-		letter-spacing: 0.01em;
 		cursor: pointer;
-		box-shadow: 0 8px 22px rgba(36, 23, 16, 0.22);
+		box-shadow: 0 8px 22px rgba(36, 23, 16, 0.24);
 		transition:
 			transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
 			box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
 	}
 
+	.cs-fab-icon {
+		width: 1.45rem;
+		height: 1.45rem;
+	}
+
 	.cs-fab:hover {
-		transform: translateY(-1px);
-		box-shadow: 0 12px 26px rgba(36, 23, 16, 0.26);
+		transform: translateY(-2px);
+		box-shadow: 0 12px 26px rgba(36, 23, 16, 0.28);
 	}
 
 	.cs-fab:active {
-		transform: scale(0.96);
+		transform: scale(0.95);
 	}
 
 	.cs-fab-dot {
-		width: 0.45rem;
-		height: 0.45rem;
+		position: absolute;
+		top: 3px;
+		right: 3px;
+		width: 0.625rem;
+		height: 0.625rem;
 		border-radius: 999px;
+		border: 2px solid var(--olive);
 		background: #b8e986;
-		box-shadow: 0 0 0 3px rgba(184, 233, 134, 0.24);
 	}
 
 	.cs-backdrop {
