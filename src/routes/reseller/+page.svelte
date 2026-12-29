@@ -108,12 +108,10 @@
 				Masukkan email mitra yang sudah terdaftar di KURMAPLUS. Kami akan mengirim kode OTP 6 digit
 				untuk mengaktifkan harga khusus reseller.
 			</p>
-			{#if data.minSubtotalIdr > 0}
-				<p class="res-note">
-					Ketentuan B2B: minimal belanja <strong>{formatRupiah(data.minSubtotalIdr)}</strong>, tidak
-					digabung dengan voucher promo retail.
-				</p>
-			{/if}
+			<p class="res-note">
+				Halaman ini khusus untuk mitra reseller terdaftar. Belum terdaftar? Hubungi admin melalui
+				WhatsApp di bawah untuk mendaftar sebagai reseller KURMAPLUS.
+			</p>
 			{#if errorMsg}
 				<p class="res-err" role="alert">{errorMsg}</p>
 			{/if}
