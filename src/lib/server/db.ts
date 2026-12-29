@@ -650,7 +650,7 @@ async function toProductView(db: Db, row: ProductRow): Promise<ProductView> {
 export async function listProducts(): Promise<ProductView[]> {
   const db = await getDb();
   const rows = await db.all<ProductRow>(
-    "SELECT id, slug, name, description, weight_grams, price_idr, stock, is_best_seller FROM products WHERE is_active = 1 ORDER BY sort_order, id",
+    "SELECT id, slug, name, description, weight_grams, price_idr, stock, is_best_seller FROM products WHERE is_active = 1 ORDER BY is_best_seller DESC, sort_order, id",
   );
   if (rows.length === 0) return [];
   const photoRows = await denganKolomVersi((sebutVersi) =>
@@ -706,7 +706,7 @@ export interface KartuKatalog {
 export async function kartuKatalog(): Promise<KartuKatalog[]> {
   const db = await getDb();
   const rows = await db.all<ProductRow>(
-    "SELECT id, slug, name, description, weight_grams, price_idr, stock, is_best_seller FROM products WHERE is_active = 1 ORDER BY sort_order, id",
+    "SELECT id, slug, name, description, weight_grams, price_idr, stock, is_best_seller FROM products WHERE is_active = 1 ORDER BY is_best_seller DESC, sort_order, id",
   );
   if (rows.length === 0) return [];
 
