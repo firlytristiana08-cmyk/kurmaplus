@@ -31,6 +31,12 @@ import { goto } from '$app/navigation';
 	let cartDialog = $state(false);
 
 	const product = $derived(data.product);
+	const isReseller = $derived(Boolean(data.reseller));
+	const displayPriceIdr = $derived(
+		isReseller && product.resellerPriceIdr && product.resellerPriceIdr > 0
+			? product.resellerPriceIdr
+			: product.priceIdr
+	);
 	const productUrl = $derived(canonicalUrl(`/kurma/${encodeURIComponent(product.slug)}`));
 	const productDesc = $derived(
 		`${product.name} (${formatWeight(product.weightGrams)}), ${formatRupiah(product.priceIdr)}. ${product.description.slice(0, 120)}`,
@@ -219,7 +225,14 @@ import { goto } from '$app/navigation';
 		<div class="product-summary">
 			<div class="product-summary-main">
 				<span class="size-weight">{formatWeight(product.weightGrams)}</span>
-				<span class="size-price tabular">{formatRupiah(product.priceIdr)}</span>
+				{#if isReseller && product.resellerPriceIdr && product.resellerPriceIdr > 0}
+					<span class="size-price tabular">
+						<span style="font-size:0.85em; color:var(--muted); text-decoration:line-through; font-weight:500; margin-right:0.4rem;">{formatRupiah(product.priceIdr)}</span>
+						<span style="color:var(--olive);">{formatRupiah(displayPriceIdr)}</span>
+					</span>
+				{:else}
+					<span class="size-price tabular">{formatRupiah(product.priceIdr)}</span>
+				{/if}
 			</div>
 			{#if product.stock < 1}
 				<span class="badge badge-off">Habis</span>

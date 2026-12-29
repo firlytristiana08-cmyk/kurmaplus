@@ -15,6 +15,7 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
     deliveryDate: url.searchParams.get("tanggal") ?? undefined,
     courier: url.searchParams.get("kurir") ?? undefined,
     shippingStatus: url.searchParams.get("ongkir") ?? undefined,
+    channel: url.searchParams.get("jalur") ?? undefined,
     q: url.searchParams.get("q") ?? undefined,
     page: Number(url.searchParams.get("hal") ?? "1"),
   };

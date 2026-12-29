@@ -17,6 +17,7 @@
 			tanggal: filter.deliveryDate ?? null,
 			kurir: filter.courier ?? null,
 			ongkir: filter.shippingStatus ?? null,
+			jalur: filter.channel ?? null,
 			q: filter.q ?? null,
 			hal: list.page > 1 ? String(list.page) : null,
 		};
@@ -54,6 +55,11 @@
 			{/each}
 		</div>
 		<div class="chip-scroll">
+			<a class="chip" class:is-active={!filter.channel} href={pageUrl({ jalur: null, hal: null })}>Jalur: semua</a>
+			<a class="chip" class:is-active={filter.channel === 'retail'} href={pageUrl({ jalur: 'retail', hal: null })}>Retail</a>
+			<a class="chip" class:is-active={filter.channel === 'reseller'} href={pageUrl({ jalur: 'reseller', hal: null })}>Reseller B2B</a>
+		</div>
+		<div class="chip-scroll">
 			<a class="chip" class:is-active={!filter.shippingStatus} href={pageUrl({ ongkir: null, hal: null })}>Ongkir: semua</a>
 			<a class="chip" class:is-active={filter.shippingStatus === 'pending'} href={pageUrl({ ongkir: 'pending', hal: null })}>Belum dikonfirmasi</a>
 			<a class="chip" class:is-active={filter.shippingStatus === 'paid'} href={pageUrl({ ongkir: 'paid', hal: null })}>Sudah dikonfirmasi</a>
@@ -88,6 +94,9 @@
 					<div class="row-main">
 						<div class="row-l1">
 							{order.code} · {order.customerName}
+							{#if order.isReseller}
+								<span class="badge badge-ok">Reseller B2B</span>
+							{/if}
 							<StatusBadge status={order.status} />
 							<span class="muted">{formatDateTimeId(order.createdAt)}</span>
 						</div>

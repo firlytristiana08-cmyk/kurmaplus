@@ -107,6 +107,7 @@
 		if (tab.href === '/admin/pesanan') return path.startsWith('/admin/pesanan');
 		if (tab.href === '/admin/produk') return path.startsWith('/admin/produk');
 		return (
+			path.startsWith('/admin/reseller') ||
 			path.startsWith('/admin/pengaturan') ||
 			path.startsWith('/admin/laporan') ||
 			path.startsWith('/admin/log') ||

@@ -5,12 +5,15 @@ import {
   bookedCounts,
   checkFirstOrderEligibility,
   createOrder,
+  effectiveUnitPrice,
   expireStaleOrders,
+  findActiveResellerByEmail,
   getLatestCustomerProfileByEmail,
   getSettings,
   listProducts,
   newCode,
   type ProductView,
+  resellerMinSubtotalFromSettings,
   saveCheckoutUrl,
   type VerifiedCustomerProfile,
 } from "#lib/server/db";
@@ -72,6 +75,8 @@ export interface CheckoutData {
   verifiedEmail: string | null;
   verifiedProfile: VerifiedCustomerProfile | null;
   otpPreviewMode: boolean;
+  reseller: { name: string; email: string } | null;
+  resellerMinSubtotalIdr: number;
 }
 
 function clientIpFrom(request: Request): string {
@@ -111,19 +116,21 @@ export const load = async ({ url, cookies, request }): Promise<CheckoutData> => 
     otpSigningSecret(process.env),
   );
   const verifiedEmail = emailSession?.email ?? null;
-  const verifiedProfile = verifiedEmail
-    ? await getLatestCustomerProfileByEmail(verifiedEmail)
-    : null;
+  const [verifiedProfile, activeReseller] = await Promise.all([
+    verifiedEmail ? getLatestCustomerProfileByEmail(verifiedEmail) : Promise.resolve(null),
+    verifiedEmail ? findActiveResellerByEmail(verifiedEmail) : Promise.resolve(null),
+  ]);
   const promoConfig = promoConfigFromSettings(settings);
   const bundlingPromo = bundlingConfigFromSettings(settings);
-  const eligibility = promoConfig.enabled
-    ? await checkFirstOrderEligibility({
-        email: verifiedEmail,
-        deviceId,
-        clientIp: clientIpFrom(request),
-        now,
-      })
-    : { eligible: false, reason: "disabled" as const };
+  const eligibility =
+    !activeReseller && promoConfig.enabled
+      ? await checkFirstOrderEligibility({
+          email: verifiedEmail,
+          deviceId,
+          clientIp: clientIpFrom(request),
+          now,
+        })
+      : { eligible: false, reason: "disabled" as const };
 
   const scheduleSettings = {
     cutoffWeekday: Number(settings.order_cutoff_weekday),
@@ -155,6 +162,8 @@ export const load = async ({ url, cookies, request }): Promise<CheckoutData> => 
     verifiedEmail,
     verifiedProfile,
     otpPreviewMode: resendApiKey(process.env) === "",
+    reseller: activeReseller ? { name: activeReseller.name, email: activeReseller.email } : null,
+    resellerMinSubtotalIdr: resellerMinSubtotalFromSettings(settings),
   };
 };
 
@@ -269,11 +278,30 @@ export const actions: Actions = {
     const paymentTimeoutMinutes = Number(settings.payment_timeout_minutes);
     const deviceId = cookies.get("kurma_device") ?? null;
     const applyVoucher = String(form.get("applyVoucher") ?? "").trim();
-    if (applyVoucher === "first_order") {
-      const emailSession = await verifyToken<EmailSessionPayload>(
-        cookies.get(EMAIL_SESSION_COOKIE),
-        otpSigningSecret(process.env),
-      );
+    const emailSession = await verifyToken<EmailSessionPayload>(
+      cookies.get(EMAIL_SESSION_COOKIE),
+      otpSigningSecret(process.env),
+    );
+    const activeReseller =
+      emailSession && emailSession.email === email
+        ? await findActiveResellerByEmail(email)
+        : null;
+    const isReseller = Boolean(activeReseller);
+    if (isReseller) {
+      const minSubtotal = resellerMinSubtotalFromSettings(settings);
+      const resellerSubtotal = parsed.output.items.reduce((sum, item) => {
+        const product = products.get(item.productId);
+        const unit = product
+          ? effectiveUnitPrice(product.priceIdr, product.resellerPriceIdr, true)
+          : 0;
+        return sum + unit * item.qty;
+      }, 0);
+      if (minSubtotal > 0 && resellerSubtotal < minSubtotal) {
+        return fail(400, {
+          message: `Minimal belanja reseller Rp${minSubtotal.toLocaleString("id-ID")}. Tambahkan item ke keranjang terlebih dahulu.`,
+        });
+      }
+    } else if (applyVoucher === "first_order") {
       if (!emailSession || emailSession.email !== email) {
         return fail(400, {
           message:
@@ -284,9 +312,13 @@ export const actions: Actions = {
     const basePromoConfig = promoConfigFromSettings(settings);
     const baseBundlingConfig = bundlingConfigFromSettings(settings);
     const promoConfig =
-      applyVoucher === "first_order" ? basePromoConfig : { ...basePromoConfig, enabled: false };
+      !isReseller && applyVoucher === "first_order"
+        ? basePromoConfig
+        : { ...basePromoConfig, enabled: false };
     const bundlingConfig =
-      applyVoucher === "bundling" ? baseBundlingConfig : { ...baseBundlingConfig, enabled: false };
+      !isReseller && applyVoucher === "bundling"
+        ? baseBundlingConfig
+        : { ...baseBundlingConfig, enabled: false };
     const created = await createOrder({
       code,
       customerName: parsed.output.customerName,
@@ -306,6 +338,7 @@ export const actions: Actions = {
       clientIp: ip,
       promoConfig,
       bundlingConfig,
+      isReseller,
     });
     if (!created.ok) {
       return fail(400, {
@@ -320,7 +353,9 @@ export const actions: Actions = {
         return {
           name: product?.name ?? "Barang",
           quantity: item.qty,
-          price: product?.priceIdr ?? 0,
+          price: product
+            ? effectiveUnitPrice(product.priceIdr, product.resellerPriceIdr, isReseller)
+            : 0,
         };
       });
       const lineItems = dokuLineItemsWithDiscount(

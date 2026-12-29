@@ -18,6 +18,7 @@ export const actions: Actions = {
     const form = await request.formData();
     const weightRaw = String(form.get("weight") ?? "").replace(/[^\d]/g, "");
     const priceRaw = String(form.get("price") ?? "").replace(/[^\d]/g, "");
+    const resellerPriceRaw = String(form.get("reseller_price") ?? "").replace(/[^\d]/g, "");
     const stockRaw = String(form.get("stock") ?? "").replace(/[^\d]/g, "");
     const photos = form
       .getAll("photos")
@@ -29,6 +30,7 @@ export const actions: Actions = {
         description: String(form.get("description") ?? ""),
         weightGrams: Number(weightRaw || "0"),
         priceIdr: Number(priceRaw || "0"),
+        resellerPriceIdr: resellerPriceRaw === "" ? null : Number(resellerPriceRaw),
         stock: Number(stockRaw || "0"),
         photos,
       },

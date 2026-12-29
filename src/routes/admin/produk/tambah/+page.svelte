@@ -40,7 +40,8 @@
 			</div>
 			<div class="field-inline">
 				<input name="weight" type="number" min="1" step="1" placeholder="Berat (gram)" aria-label="Berat gram" required class="input-s" />
-				<input name="price" type="text" inputmode="numeric" placeholder="Harga (rupiah)" aria-label="Harga" required class="input-m" />
+				<input name="price" type="text" inputmode="numeric" placeholder="Harga retail (Rp)" aria-label="Harga retail" required class="input-m" />
+				<input name="reseller_price" type="text" inputmode="numeric" placeholder="Harga reseller B2B (opsional)" aria-label="Harga reseller B2B" class="input-m" />
 				<input name="stock" type="number" min="0" step="1" placeholder="Stok awal" aria-label="Stok awal" value="0" required class="input-s" />
 			</div>
 			<PhotoPicker bind:photos />

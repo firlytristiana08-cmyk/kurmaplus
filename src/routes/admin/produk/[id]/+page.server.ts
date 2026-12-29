@@ -25,13 +25,14 @@ export const load: PageServerLoad = async ({ cookies, params }) => {
     description: string;
     weight_grams: number;
     price_idr: number;
+    reseller_price_idr: number | null;
     stock: number;
     sort_order: number;
     is_active: number;
     is_best_seller: number;
     locked: number;
   }>(
-    `SELECT p.id, p.slug, p.name, p.description, p.weight_grams, p.price_idr, p.stock, p.sort_order, p.is_active, p.is_best_seller,
+    `SELECT p.id, p.slug, p.name, p.description, p.weight_grams, p.price_idr, p.reseller_price_idr, p.stock, p.sort_order, p.is_active, p.is_best_seller,
 			(SELECT COALESCE(SUM(oi.qty), 0) FROM order_items oi JOIN orders o ON o.id = oi.order_id
 			 WHERE oi.product_id = p.id AND o.status = 'pending_payment') AS locked
 		 FROM products p WHERE p.id = ?`,
@@ -62,6 +63,7 @@ export const actions: Actions = {
     const sortRaw = String(form.get("sort_order") ?? "").replace(/[^\d]/g, "");
     const weightRaw = String(form.get("weight") ?? "").replace(/[^\d]/g, "");
     const priceRaw = String(form.get("price") ?? "").replace(/[^\d]/g, "");
+    const resellerPriceRaw = String(form.get("reseller_price") ?? "").replace(/[^\d]/g, "");
     const result = await adminUpdateProduct(
       Number(params.id),
       {
@@ -69,6 +71,7 @@ export const actions: Actions = {
         description: String(form.get("description") ?? ""),
         ...(weightRaw === "" ? {} : { weightGrams: Number(weightRaw) }),
         ...(priceRaw === "" ? {} : { priceIdr: Number(priceRaw) }),
+        resellerPriceIdr: resellerPriceRaw === "" ? null : Number(resellerPriceRaw),
         ...(sortRaw === "" ? {} : { sortOrder: Number(sortRaw) }),
         isBestSeller: String(form.get("best")) === "1",
       },

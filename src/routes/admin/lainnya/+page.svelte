@@ -14,6 +14,13 @@
 	</header>
 
 	<div class="surface">
+		<a class="row" href="/admin/reseller">
+			<div class="row-main">
+				<div class="row-l1">Mitra Reseller (B2B)</div>
+				<div class="row-l2">Kelola daftar email mitra yang mendapat harga reseller di /reseller</div>
+			</div>
+			<div class="row-side" aria-hidden="true">›</div>
+		</a>
 		<a class="row" href="/admin/pengaturan">
 			<div class="row-main">
 				<div class="row-l1">Pengaturan toko</div>

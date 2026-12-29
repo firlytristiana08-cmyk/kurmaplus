@@ -82,6 +82,21 @@
 		saveDraft();
 	}
 
+	let activeReseller = $state<{ name: string; email: string } | null>(untrack(() => data.reseller));
+	let verifiedEmail = $state<string | null>(untrack(() => data.verifiedEmail));
+	const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+	function normalizeClientEmail(raw: string): string | null {
+		const clean = raw.trim().toLowerCase();
+		return clean && clean.length <= 100 && EMAIL_RE.test(clean) ? clean : null;
+	}
+
+	const normalizedTypedEmail = $derived(normalizeClientEmail(emailValue));
+	const isEmailVerified = $derived(
+		Boolean(verifiedEmail && normalizedTypedEmail && verifiedEmail === normalizedTypedEmail)
+	);
+	const isResellerMode = $derived(Boolean(activeReseller && isEmailVerified));
+
 	const rows = $derived.by(() => {
 		const found: {
 			productId: number;
@@ -94,11 +109,15 @@
 		for (const item of data.directMode ? (directBuy ?? []) : cart.items) {
 			const product = data.products.find((candidate) => candidate.id === item.productId);
 			if (product) {
+				const unitPrice =
+					isResellerMode && product.resellerPriceIdr && product.resellerPriceIdr > 0
+						? product.resellerPriceIdr
+						: product.priceIdr;
 				found.push({
 					productId: item.productId,
 					name: product.name,
 					weightGrams: product.weightGrams,
-					priceIdr: product.priceIdr,
+					priceIdr: unitPrice,
 					qty: item.qty,
 					stock: product.stock
 				});
@@ -108,6 +127,11 @@
 	});
 
 	const subtotal = $derived(rows.reduce((sum, row) => sum + row.priceIdr * row.qty, 0));
+	const resellerMinShortfall = $derived(
+		isResellerMode && data.resellerMinSubtotalIdr > 0
+			? Math.max(0, data.resellerMinSubtotalIdr - subtotal)
+			: 0
+	);
 	let emailPromoOverride = $state<{ eligible: boolean; reason: string | null } | null>(null);
 	const promoActiveEligible = $derived(
 		emailPromoOverride ? emailPromoOverride.eligible : data.promo.eligible
@@ -137,7 +161,6 @@
 				)
 			: 0
 	);
-	let verifiedEmail = $state<string | null>(untrack(() => data.verifiedEmail));
 	let otpStep = $state<'idle' | 'sent'>('idle');
 	let otpCode = $state('');
 	let otpSending = $state(false);
@@ -146,18 +169,6 @@
 	let otpSuccess = $state('');
 	let otpPreviewCode = $state('');
 	let otpCooldown = $state(0);
-
-	const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-	function normalizeClientEmail(raw: string): string | null {
-		const clean = raw.trim().toLowerCase();
-		return clean && clean.length <= 100 && EMAIL_RE.test(clean) ? clean : null;
-	}
-
-	const normalizedTypedEmail = $derived(normalizeClientEmail(emailValue));
-	const isEmailVerified = $derived(
-		Boolean(verifiedEmail && normalizedTypedEmail && verifiedEmail === normalizedTypedEmail)
-	);
 
 	const distinctProductCount = $derived(new Set(rows.map((r) => r.productId)).size);
 	const bundlingHasMultipleVariants = $derived(distinctProductCount >= 2);
@@ -176,6 +187,7 @@
 			: 0
 	);
 	const allVouchers = $derived.by((): VoucherCard[] => {
+		if (isResellerMode) return [];
 		const list: VoucherCard[] = [];
 		if (data.promo.enabled) {
 			const canClaimFirstOrder = promoActiveEligible && isEmailVerified && firstOrderMeetsMin;
@@ -334,6 +346,7 @@
 				email?: string;
 				message?: string;
 				profile?: NonNullable<typeof data.verifiedProfile> | null;
+				reseller?: { name: string; email: string } | null;
 				promoEligible?: boolean;
 				promoReason?: string | null;
 			};
@@ -342,6 +355,11 @@
 				return;
 			}
 			verifiedEmail = payload.email;
+			activeReseller = payload.reseller ?? null;
+			if (payload.reseller) {
+				appliedVoucherId = '';
+				voucherChoice = '';
+			}
 			otpStep = 'idle';
 			otpCode = '';
 			otpPreviewCode = '';
@@ -1118,6 +1136,9 @@
 						{:else if allVouchers.length > 0}
 							<span class="voucher-title">Klaim voucher promo</span>
 							<span class="voucher-sub">{allVouchers.length} promo tersedia · Ketuk untuk lihat syarat</span>
+						{:else if isResellerMode}
+							<span class="voucher-title">Harga Reseller B2B Aktif</span>
+							<span class="voucher-sub">Promo voucher retail tidak berlaku untuk akun reseller</span>
 						{:else}
 							<span class="voucher-title">Klaim voucher promo</span>
 							<span class="voucher-sub">Belum ada voucher promo yang aktif</span>
@@ -1159,6 +1180,11 @@
 					<span>Total</span>
 					<strong class="tabular">{formatRupiah(totalPayable)}</strong>
 				</div>
+				{#if isResellerMode && resellerMinShortfall > 0}
+					<p class="error-text" role="alert">
+						Minimal belanja reseller {formatRupiah(data.resellerMinSubtotalIdr)} (kurang {formatRupiah(resellerMinShortfall)} lagi).
+					</p>
+				{/if}
 			</section>
 
 		</form>
@@ -1173,8 +1199,14 @@
 				type="submit"
 				form="form-checkout"
 				class="btn"
-				disabled={!data.storeOpen || loading} aria-busy={loading}>
-				{data.storeOpen ? `Bayar ${formatRupiah(totalPayable)} dengan QRIS` : 'Toko sedang tutup'}
+				disabled={!data.storeOpen || loading || resellerMinShortfall > 0} aria-busy={loading}>
+				{#if !data.storeOpen}
+					Toko sedang tutup
+				{:else if resellerMinShortfall > 0}
+					Minimal belanja reseller {formatRupiah(data.resellerMinSubtotalIdr)}
+				{:else}
+					Bayar {formatRupiah(totalPayable)} dengan QRIS
+				{/if}
 			</button>
 		</div>
 	</div>

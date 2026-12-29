@@ -175,6 +175,24 @@
 		</div>
 
 		<div class="surface">
+			<h2 class="card-title">Reseller B2B</h2>
+			<p class="muted">
+				Berlaku untuk mitra yang masuk lewat <code>/reseller</code> dengan email terdaftar. Isi
+				<code>0</code> bila tanpa minimal belanja.
+			</p>
+			<div class="field">
+				<label for="reseller_min_subtotal_idr">Minimal belanja reseller (Rp)</label>
+				<input
+					id="reseller_min_subtotal_idr"
+					name="reseller_min_subtotal_idr"
+					type="text"
+					inputmode="numeric"
+					value={s.reseller_min_subtotal_idr ?? '1000000'}
+				/>
+			</div>
+		</div>
+
+		<div class="surface">
 			<h2 class="card-title">Templat pesan WhatsApp</h2>
 			<p class="muted">
 				Tersedia variabel <code>{'{kode}'}</code>, <code>{'{nama}'}</code>, <code>{'{tanggal}'}</code>,

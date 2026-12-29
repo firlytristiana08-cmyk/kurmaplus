@@ -255,4 +255,40 @@ describe("db: stok, pembayaran, kedaluwarsa (BR-09, BR-11..BR-13, FR-09..FR-13)"
       expect(validBundle.promoLabel).toContain("Promo Bundling");
     }
   });
+
+  it("pesanan reseller memakai reseller_price_idr dan menonaktifkan promo retail", async () => {
+    const conn = await db.getDb();
+    await conn.run("UPDATE products SET reseller_price_idr = 50000 WHERE id = 1");
+    await conn.run(
+      "INSERT INTO resellers (id, email, name, phone, note, is_active, created_at) VALUES (1, 'mitra@toko.id', 'Toko Mitra', '62811111111', NULL, 1, ?)",
+      [now.toISOString()],
+    );
+    const found = await db.findActiveResellerByEmail("MITRA@TOKO.ID");
+    expect(found?.name).toBe("Toko Mitra");
+
+    const res = await db.createOrder({
+      code: "B2B00001",
+      customerName: "Toko Mitra",
+      customerPhone: "62811111111",
+      email: "mitra@toko.id",
+      address: "Jalan Mitra No. 1",
+      city: "Kota Bekasi",
+      lat: -6.24,
+      lng: 106.99,
+      courier: "Grab",
+      deliveryDate: "2026-11-15",
+      note: null,
+      items: [{ productId: 1, qty: 2 }],
+      now,
+      paymentTimeoutMinutes: 60,
+      promoConfig: { enabled: true, minSubtotalIdr: 0, percent: 50, maxDiscountIdr: 25_000 },
+      isReseller: true,
+    });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.totalIdr).toBe(100_000);
+      expect(res.discountIdr).toBe(0);
+      expect(res.promoLabel).toBeNull();
+    }
+  });
 });

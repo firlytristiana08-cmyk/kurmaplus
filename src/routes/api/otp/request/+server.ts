@@ -1,4 +1,5 @@
 import { json } from "@sveltejs/kit";
+import { findActiveResellerByEmail } from "#lib/server/db";
 import {
   EMAIL_OTP_CHALLENGE_COOKIE,
   EMAIL_OTP_CHALLENGE_MAX_AGE_SECONDS,
@@ -27,15 +28,28 @@ function clientIpFrom(request: Request): string {
 }
 
 export const POST: RequestHandler = async ({ request, cookies, url }) => {
-  let body: { email?: unknown } | null = null;
+  let body: { email?: unknown; resellerOnly?: unknown } | null = null;
   try {
-    body = (await request.json()) as { email?: unknown };
+    body = (await request.json()) as { email?: unknown; resellerOnly?: unknown };
   } catch {
     return json({ ok: false, message: "Permintaan tidak valid." }, { status: 400 });
   }
   const email = normalizeEmail(String(body?.email ?? ""));
   if (!email) {
     return json({ ok: false, message: "Format email belum benar." }, { status: 400 });
+  }
+  if (body?.resellerOnly === true) {
+    const reseller = await findActiveResellerByEmail(email);
+    if (!reseller) {
+      return json(
+        {
+          ok: false,
+          message:
+            "Email ini belum terdaftar sebagai mitra reseller aktif KURMAPLUS. Hubungi WhatsApp toko untuk pendaftaran.",
+        },
+        { status: 403 },
+      );
+    }
   }
 
   const now = new Date();

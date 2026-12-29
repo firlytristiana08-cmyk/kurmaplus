@@ -24,7 +24,7 @@ function isoDate(d: Date): string {
 
 interface AuditInput {
   actor: string;
-  entity: "order" | "product" | "settings" | "export";
+  entity: "order" | "product" | "settings" | "export" | "reseller";
   entityId: string;
   action: string;
   before: unknown;
@@ -516,6 +516,7 @@ export interface NewProductInput {
   description: string;
   weightGrams: number;
   priceIdr: number;
+  resellerPriceIdr?: number | null;
   stock: number;
   photos: PhotoTiers[];
 }
@@ -537,6 +538,12 @@ export async function adminCreateProduct(
   }
   if (!Number.isInteger(input.priceIdr) || input.priceIdr <= 0) {
     return { ok: false, error: "Harga harus rupiah bulat lebih dari nol." };
+  }
+  if (
+    input.resellerPriceIdr != null &&
+    (!Number.isInteger(input.resellerPriceIdr) || input.resellerPriceIdr <= 0)
+  ) {
+    return { ok: false, error: "Harga reseller harus rupiah bulat lebih dari nol (atau kosongkan)." };
   }
   if (!Number.isInteger(input.stock) || input.stock < 0) {
     return { ok: false, error: "Stok awal tidak boleh negatif." };
@@ -571,7 +578,7 @@ export async function adminCreateProduct(
       [],
     );
     await tx.run(
-      "INSERT INTO products (id, slug, name, description, weight_grams, price_idr, stock, sort_order, is_active, is_best_seller) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0)",
+      "INSERT INTO products (id, slug, name, description, weight_grams, price_idr, reseller_price_idr, stock, sort_order, is_active, is_best_seller) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0)",
       [
         productId,
         slug,
@@ -579,6 +586,7 @@ export async function adminCreateProduct(
         input.description.trim(),
         input.weightGrams,
         input.priceIdr,
+        input.resellerPriceIdr ?? null,
         input.stock,
         sortRow?.next ?? 1,
       ],
@@ -766,6 +774,7 @@ export interface ProductPatch {
   description?: string;
   weightGrams?: number;
   priceIdr?: number;
+  resellerPriceIdr?: number | null;
   sortOrder?: number;
   isBestSeller?: boolean;
 }
@@ -790,6 +799,13 @@ export async function adminUpdateProduct(
     return fail("Harga harus rupiah bulat lebih dari nol.");
   }
   if (
+    patch.resellerPriceIdr !== undefined &&
+    patch.resellerPriceIdr !== null &&
+    (!Number.isInteger(patch.resellerPriceIdr) || patch.resellerPriceIdr <= 0)
+  ) {
+    return fail("Harga reseller harus rupiah bulat lebih dari nol (atau kosongkan).");
+  }
+  if (
     patch.sortOrder !== undefined &&
     (!Number.isInteger(patch.sortOrder) || patch.sortOrder < 0)
   ) {
@@ -804,11 +820,12 @@ export async function adminUpdateProduct(
       description: string;
       weight_grams: number;
       price_idr: number;
+      reseller_price_idr: number | null;
       sort_order: number;
       is_active: number;
       is_best_seller: number;
     }>(
-      "SELECT id, name, description, weight_grams, price_idr, sort_order, is_active, is_best_seller FROM products WHERE id = ?",
+      "SELECT id, name, description, weight_grams, price_idr, reseller_price_idr, sort_order, is_active, is_best_seller FROM products WHERE id = ?",
       [productId],
     );
     if (!row) return fail("Produk tidak ditemukan.");
@@ -817,18 +834,21 @@ export async function adminUpdateProduct(
       description: patch.description?.trim() ?? row.description,
       weight_grams: patch.weightGrams ?? row.weight_grams,
       price_idr: patch.priceIdr ?? row.price_idr,
+      reseller_price_idr:
+        patch.resellerPriceIdr === undefined ? row.reseller_price_idr : patch.resellerPriceIdr,
       sort_order: patch.sortOrder ?? row.sort_order,
       is_active: patch.isActive === undefined ? row.is_active : patch.isActive ? 1 : 0,
       is_best_seller:
         patch.isBestSeller === undefined ? row.is_best_seller : patch.isBestSeller ? 1 : 0,
     };
     await tx.run(
-      "UPDATE products SET name = ?, description = ?, weight_grams = ?, price_idr = ?, sort_order = ?, is_active = ?, is_best_seller = ? WHERE id = ?",
+      "UPDATE products SET name = ?, description = ?, weight_grams = ?, price_idr = ?, reseller_price_idr = ?, sort_order = ?, is_active = ?, is_best_seller = ? WHERE id = ?",
       [
         after.name,
         after.description,
         after.weight_grams,
         after.price_idr,
+        after.reseller_price_idr,
         after.sort_order,
         after.is_active,
         after.is_best_seller,
@@ -877,6 +897,7 @@ export const SETTING_KEYS = [
   "bundling_promo_min_subtotal_idr",
   "bundling_promo_percent",
   "bundling_promo_max_idr",
+  "reseller_min_subtotal_idr",
 ] as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[number];
@@ -957,6 +978,7 @@ export function validateSettings(patch: Record<string, string>): string | null {
       case "first_order_promo_max_idr":
       case "bundling_promo_min_subtotal_idr":
       case "bundling_promo_max_idr":
+      case "reseller_min_subtotal_idr":
         if (!/^\d+$/.test(value)) return "Nominal promo harus bilangan bulat ≥ 0.";
         break;
       default:
@@ -1018,6 +1040,7 @@ export interface AdminOrderLine {
   createdAt: string;
   shippingStatus: string;
   shippingActualIdr: number | null;
+  isReseller: boolean;
 }
 
 interface AdminOrderRow {
@@ -1032,6 +1055,7 @@ interface AdminOrderRow {
   created_at: string;
   shipping_status: string;
   shipping_actual_idr: number | null;
+  is_reseller?: number;
 }
 
 function toLine(row: AdminOrderRow): AdminOrderLine {
@@ -1047,6 +1071,7 @@ function toLine(row: AdminOrderRow): AdminOrderLine {
     createdAt: row.created_at,
     shippingStatus: row.shipping_status,
     shippingActualIdr: row.shipping_actual_idr,
+    isReseller: row.is_reseller === 1,
   };
 }
 
@@ -1055,6 +1080,7 @@ export interface OrderFilter {
   deliveryDate?: string;
   courier?: string;
   shippingStatus?: string;
+  channel?: string;
   q?: string;
   page?: number;
 }
@@ -1091,6 +1117,11 @@ export async function adminListOrders(filter: OrderFilter): Promise<{
       where.push("shipping_status = 'paid'");
     }
   }
+  if (filter.channel === "reseller") {
+    where.push("is_reseller = 1");
+  } else if (filter.channel === "retail") {
+    where.push("COALESCE(is_reseller, 0) = 0");
+  }
   if (filter.q && filter.q.trim() !== "") {
     const q = `%${filter.q.trim()}%`;
     where.push("(code LIKE ? OR customer_name LIKE ? OR customer_phone LIKE ? OR email LIKE ?)");
@@ -1105,7 +1136,7 @@ export async function adminListOrders(filter: OrderFilter): Promise<{
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(Math.max(1, filter.page ?? 1), pages);
   const rows = await db.all<AdminOrderRow>(
-    `SELECT code, status, customer_name, customer_phone, city, delivery_date, courier, total_idr, created_at, shipping_status, shipping_actual_idr
+    `SELECT code, status, customer_name, customer_phone, city, delivery_date, courier, total_idr, created_at, shipping_status, shipping_actual_idr, is_reseller
     FROM orders ${clause} ORDER BY created_at DESC, delivery_date ASC LIMIT ? OFFSET ?`,
     [...params, PAGE_SIZE, (page - 1) * PAGE_SIZE],
   );
@@ -1599,4 +1630,138 @@ export async function adminTransactionList(filter: {
     orderStatus: r.order_status,
     paidAt: r.paid_at,
   }));
+}
+
+export interface AdminResellerRow {
+  id: number;
+  email: string;
+  name: string;
+  phone: string | null;
+  note: string | null;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export async function adminListResellers(): Promise<AdminResellerRow[]> {
+  const db = await getDb();
+  const rows = await db.all<{
+    id: number;
+    email: string;
+    name: string;
+    phone: string | null;
+    note: string | null;
+    is_active: number;
+    created_at: string;
+  }>(
+    "SELECT id, email, name, phone, note, is_active, created_at FROM resellers ORDER BY is_active DESC, id DESC",
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    email: r.email,
+    name: r.name,
+    phone: r.phone,
+    note: r.note,
+    isActive: r.is_active === 1,
+    createdAt: r.created_at,
+  }));
+}
+
+export async function adminCreateReseller(
+  input: { email: string; name: string; phone?: string | null; note?: string | null },
+  actor: string,
+  now = new Date(),
+): Promise<AdminResult> {
+  const email = input.email.trim().toLowerCase();
+  const name = input.name.trim();
+  const phone = input.phone?.trim() || null;
+  const note = input.note?.trim() || null;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 100) {
+    return fail("Format email mitra belum benar.");
+  }
+  if (!name || name.length > 80) {
+    return fail("Nama mitra/toko wajib diisi (maks. 80 karakter).");
+  }
+  const db = await getDb();
+  const at = now.toISOString();
+  return db.transaction(async (tx) => {
+    const existing = await tx.get<{ id: number }>(
+      "SELECT id FROM resellers WHERE LOWER(email) = ?",
+      [email],
+    );
+    if (existing) return fail("Email tersebut sudah terdaftar sebagai reseller.");
+    const next = await tx.get<{ id: number }>(
+      "SELECT COALESCE(MAX(id), 0) + 1 AS id FROM resellers",
+    );
+    const id = next?.id ?? 1;
+    await tx.run(
+      "INSERT INTO resellers (id, email, name, phone, note, is_active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)",
+      [id, email, name, phone, note, at],
+    );
+    await writeAudit(tx, {
+      actor,
+      entity: "reseller",
+      entityId: String(id),
+      action: "reseller_created",
+      before: null,
+      after: { email, name, phone, note, is_active: 1 },
+      at,
+    });
+    return { ok: true as const };
+  });
+}
+
+export async function adminToggleReseller(
+  id: number,
+  isActive: boolean,
+  actor: string,
+  now = new Date(),
+): Promise<AdminResult> {
+  const db = await getDb();
+  const at = now.toISOString();
+  return db.transaction(async (tx) => {
+    const row = await tx.get<{ id: number; email: string; is_active: number }>(
+      "SELECT id, email, is_active FROM resellers WHERE id = ?",
+      [id],
+    );
+    if (!row) return fail("Reseller tidak ditemukan.");
+    const nextVal = isActive ? 1 : 0;
+    await tx.run("UPDATE resellers SET is_active = ? WHERE id = ?", [nextVal, id]);
+    await writeAudit(tx, {
+      actor,
+      entity: "reseller",
+      entityId: String(id),
+      action: "reseller_toggled",
+      before: { email: row.email, is_active: row.is_active },
+      after: { email: row.email, is_active: nextVal },
+      at,
+    });
+    return { ok: true as const };
+  });
+}
+
+export async function adminDeleteReseller(
+  id: number,
+  actor: string,
+  now = new Date(),
+): Promise<AdminResult> {
+  const db = await getDb();
+  const at = now.toISOString();
+  return db.transaction(async (tx) => {
+    const row = await tx.get<{ id: number; email: string; name: string }>(
+      "SELECT id, email, name FROM resellers WHERE id = ?",
+      [id],
+    );
+    if (!row) return fail("Reseller tidak ditemukan.");
+    await tx.run("DELETE FROM resellers WHERE id = ?", [id]);
+    await writeAudit(tx, {
+      actor,
+      entity: "reseller",
+      entityId: String(id),
+      action: "reseller_deleted",
+      before: row,
+      after: null,
+      at,
+    });
+    return { ok: true as const };
+  });
 }

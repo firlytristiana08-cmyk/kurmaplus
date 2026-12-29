@@ -110,7 +110,7 @@
 				value={data.product.weight_grams}
 				required
 			/>
-			<label for="price-{data.product.id}" class="muted">Harga (Rp)</label>
+			<label for="price-{data.product.id}" class="muted">Harga retail (Rp)</label>
 			<input
 				id="price-{data.product.id}"
 				class="input-m"
@@ -121,6 +121,21 @@
 				required
 			/>
 			<span class="variant-price tabular">{formatRupiah(data.product.price_idr)}</span>
+		</div>
+		<div class="field-inline">
+			<label for="reseller-price-{data.product.id}" class="muted">Harga reseller B2B (Rp)</label>
+			<input
+				id="reseller-price-{data.product.id}"
+				class="input-m"
+				name="reseller_price"
+				type="text"
+				inputmode="numeric"
+				placeholder="Kosongkan jika sama"
+				value={data.product.reseller_price_idr ?? ''}
+			/>
+			{#if data.product.reseller_price_idr}
+				<span class="variant-price tabular">{formatRupiah(data.product.reseller_price_idr)}</span>
+			{/if}
 		</div>
 		<div class="field">
 			<label for="sort-{data.product.id}">Urutan tampil di katalog (kecil = lebih dulu)</label>

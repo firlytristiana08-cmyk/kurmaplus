@@ -563,9 +563,67 @@ export interface ProductView {
   description: string;
   weightGrams: number;
   priceIdr: number;
+  resellerPriceIdr: number | null;
   stock: number;
   photos: { id: number; src: string; versi: number }[];
   isBestSeller: boolean;
+}
+
+export interface ResellerView {
+  id: number;
+  email: string;
+  name: string;
+  phone: string | null;
+  note: string | null;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export function effectiveUnitPrice(
+  priceIdr: number,
+  resellerPriceIdr: number | null | undefined,
+  isReseller: boolean,
+): number {
+  return isReseller && resellerPriceIdr != null && resellerPriceIdr > 0
+    ? resellerPriceIdr
+    : priceIdr;
+}
+
+export function resellerMinSubtotalFromSettings(settings: Record<string, string>): number {
+  const n = Number(settings.reseller_min_subtotal_idr ?? "1000000");
+  return Number.isInteger(n) && n >= 0 ? n : 1_000_000;
+}
+
+export async function findActiveResellerByEmail(email: string): Promise<ResellerView | null> {
+  const clean = email.trim().toLowerCase();
+  if (!clean) return null;
+  const db = await getDb();
+  try {
+    const row = await db.get<{
+      id: number;
+      email: string;
+      name: string;
+      phone: string | null;
+      note: string | null;
+      is_active: number;
+      created_at: string;
+    }>(
+      "SELECT id, email, name, phone, note, is_active, created_at FROM resellers WHERE LOWER(email) = ? AND is_active = 1",
+      [clean],
+    );
+    if (!row) return null;
+    return {
+      id: row.id,
+      email: row.email,
+      name: row.name,
+      phone: row.phone,
+      note: row.note,
+      isActive: row.is_active === 1,
+      createdAt: row.created_at,
+    };
+  } catch {
+    return null;
+  }
 }
 
 // Sumber foto lewat endpoint /api/foto/{id} — URL data tidak disematkan di
@@ -580,6 +638,7 @@ interface ProductRow {
   description: string;
   weight_grams: number;
   price_idr: number;
+  reseller_price_idr: number | null;
   stock: number;
   is_best_seller: number;
 }
@@ -637,6 +696,7 @@ function buildProductView(
     description: row.description,
     weightGrams: row.weight_grams,
     priceIdr: row.price_idr,
+    resellerPriceIdr: row.reseller_price_idr ?? null,
     stock: row.stock,
     photos,
     isBestSeller: row.is_best_seller === 1,
@@ -650,7 +710,7 @@ async function toProductView(db: Db, row: ProductRow): Promise<ProductView> {
 export async function listProducts(): Promise<ProductView[]> {
   const db = await getDb();
   const rows = await db.all<ProductRow>(
-    "SELECT id, slug, name, description, weight_grams, price_idr, stock, is_best_seller FROM products WHERE is_active = 1 ORDER BY is_best_seller DESC, sort_order, id",
+    "SELECT id, slug, name, description, weight_grams, price_idr, reseller_price_idr, stock, is_best_seller FROM products WHERE is_active = 1 ORDER BY is_best_seller DESC, sort_order, id",
   );
   if (rows.length === 0) return [];
   const photoRows = await denganKolomVersi((sebutVersi) =>
@@ -693,6 +753,7 @@ export interface KartuKatalog {
   isBestSeller: boolean;
   weightGrams: number;
   priceIdr: number;
+  resellerPriceIdr: number | null;
   stock: number;
   /** null = produk ini belum punya foto; card menampilkan placeholder. */
   foto: { id: number; versi: number } | null;
@@ -706,7 +767,7 @@ export interface KartuKatalog {
 export async function kartuKatalog(): Promise<KartuKatalog[]> {
   const db = await getDb();
   const rows = await db.all<ProductRow>(
-    "SELECT id, slug, name, description, weight_grams, price_idr, stock, is_best_seller FROM products WHERE is_active = 1 ORDER BY is_best_seller DESC, sort_order, id",
+    "SELECT id, slug, name, description, weight_grams, price_idr, reseller_price_idr, stock, is_best_seller FROM products WHERE is_active = 1 ORDER BY is_best_seller DESC, sort_order, id",
   );
   if (rows.length === 0) return [];
 
@@ -734,6 +795,7 @@ export async function kartuKatalog(): Promise<KartuKatalog[]> {
       isBestSeller: row.is_best_seller === 1,
       weightGrams: row.weight_grams,
       priceIdr: row.price_idr,
+      resellerPriceIdr: row.reseller_price_idr ?? null,
       stock: row.stock,
       foto: dipilih ? { id: dipilih.id, versi: dipilih.version ?? 1 } : null,
       sold: sold.get(row.id) ?? 0,
@@ -744,7 +806,7 @@ export async function kartuKatalog(): Promise<KartuKatalog[]> {
 export async function getProductBySlug(slug: string): Promise<ProductView | null> {
   const db = await getDb();
   const row = await db.get<ProductRow>(
-    "SELECT id, slug, name, description, weight_grams, price_idr, stock, is_best_seller FROM products WHERE slug = ? AND is_active = 1",
+    "SELECT id, slug, name, description, weight_grams, price_idr, reseller_price_idr, stock, is_best_seller FROM products WHERE slug = ? AND is_active = 1",
     [slug],
   );
   return row ? toProductView(db, row) : null;
@@ -780,6 +842,7 @@ export interface CreateOrderInput {
   clientIp?: string | null;
   promoConfig?: FirstOrderPromoConfig;
   bundlingConfig?: BundlingPromoConfig;
+  isReseller?: boolean;
 }
 
 export type CreateOrderResult =
@@ -883,15 +946,17 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
       const lines: { priceIdr: number; qty: number }[] = [];
       const snapshots: { productId: number; name: string; priceIdr: number; qty: number }[] = [];
       const promoItems: { productId: number; weightGrams: number }[] = [];
+      const isReseller = Boolean(input.isReseller);
       for (const item of input.items) {
         const product = await tx.get<{
           id: number;
           name: string;
           stock: number;
           price_idr: number;
+          reseller_price_idr: number | null;
           weight_grams: number;
         }>(
-          "SELECT id, name, stock, price_idr, weight_grams FROM products WHERE id = ? AND is_active = 1",
+          "SELECT id, name, stock, price_idr, reseller_price_idr, weight_grams FROM products WHERE id = ? AND is_active = 1",
           [item.productId],
         );
         if (!product || product.stock < item.qty) {
@@ -916,12 +981,17 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
             available: 0,
           });
         }
-        lines.push({ priceIdr: product.price_idr, qty: item.qty });
+        const unitPrice = effectiveUnitPrice(
+          product.price_idr,
+          product.reseller_price_idr,
+          isReseller,
+        );
+        lines.push({ priceIdr: unitPrice, qty: item.qty });
         promoItems.push({ productId: product.id, weightGrams: product.weight_grams });
         snapshots.push({
           productId: item.productId,
           name: product.name,
-          priceIdr: product.price_idr,
+          priceIdr: unitPrice,
           qty: item.qty,
         });
       }
@@ -929,7 +999,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
       const subtotal = subtotalIdr(lines);
       let discountIdr = 0;
       let promoLabel: string | null = null;
-      if (input.promoConfig?.enabled) {
+      if (!isReseller && input.promoConfig?.enabled) {
         const eligibility = await checkEligibilityWithDb(tx, {
           email: input.email ?? null,
           phone: input.customerPhone || null,
@@ -943,7 +1013,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
             promoLabel = promoLabelOf(input.promoConfig);
           }
         }
-      } else if (input.bundlingConfig?.enabled) {
+      } else if (!isReseller && input.bundlingConfig?.enabled) {
         const bundling = isBundlingEligible(promoItems, subtotal, input.bundlingConfig);
         if (bundling.eligible) {
           discountIdr = calculateBundlingDiscount(subtotal, input.bundlingConfig);
@@ -959,8 +1029,8 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
       ).toISOString();
 
       await tx.run(
-        `INSERT INTO orders (code, status, customer_name, customer_phone, email, address, city, lat, lng, courier, delivery_date, subtotal_idr, discount_idr, promo_label, total_idr, device_id, client_ip, note, created_at, expires_at)
-         VALUES (?, 'pending_payment', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO orders (code, status, customer_name, customer_phone, email, address, city, lat, lng, courier, delivery_date, subtotal_idr, discount_idr, promo_label, total_idr, is_reseller, device_id, client_ip, note, created_at, expires_at)
+         VALUES (?, 'pending_payment', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           input.code,
           input.customerName,
@@ -976,6 +1046,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
           discountIdr,
           promoLabel,
           total,
+          isReseller ? 1 : 0,
           input.deviceId ?? null,
           input.clientIp ?? null,
           input.note,

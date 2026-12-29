@@ -11,6 +11,7 @@ const kartu = (over: Partial<KartuKatalog> = {}): KartuKatalog => ({
   isBestSeller: false,
   weightGrams: 1000,
   priceIdr: 65000,
+  resellerPriceIdr: null,
   stock: 10,
   foto: { id: 1, versi: 3 },
   sold: 0,

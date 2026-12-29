@@ -1,6 +1,7 @@
 import { json } from "@sveltejs/kit";
 import {
   checkFirstOrderEligibility,
+  findActiveResellerByEmail,
   getLatestCustomerProfileByEmail,
   getSettings,
 } from "#lib/server/db";
@@ -69,26 +70,29 @@ export const POST: RequestHandler = async ({ request, cookies, url }) => {
     maxAge: EMAIL_SESSION_MAX_AGE_SECONDS,
   });
 
-  const [profile, settings] = await Promise.all([
+  const [profile, settings, reseller] = await Promise.all([
     getLatestCustomerProfileByEmail(email),
     getSettings(),
+    findActiveResellerByEmail(email),
   ]);
   const promoConfig = promoConfigFromSettings(settings);
-  const eligibility = promoConfig.enabled
-    ? await checkFirstOrderEligibility({
-        email,
-        deviceId: cookies.get("kurma_device") ?? null,
-        clientIp: clientIpFrom(request),
-      })
-    : { eligible: false, reason: "disabled" as const };
+  const eligibility =
+    !reseller && promoConfig.enabled
+      ? await checkFirstOrderEligibility({
+          email,
+          deviceId: cookies.get("kurma_device") ?? null,
+          clientIp: clientIpFrom(request),
+        })
+      : { eligible: false, reason: "disabled" as const };
 
   return json(
     {
       ok: true,
       email,
       profile,
-      promoEligible: promoConfig.enabled && eligibility.eligible,
-      promoReason: eligibility.reason ?? null,
+      reseller: reseller ? { name: reseller.name, email: reseller.email } : null,
+      promoEligible: !reseller && promoConfig.enabled && eligibility.eligible,
+      promoReason: reseller ? "reseller" : (eligibility.reason ?? null),
     },
     { headers: { "Cache-Control": "no-store" } },
   );

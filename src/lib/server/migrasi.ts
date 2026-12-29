@@ -405,4 +405,26 @@ WHERE key = 'shipping_info_text'`,
       `CREATE INDEX IF NOT EXISTS idx_orders_ip_created ON orders(client_ip, created_at)`,
     ],
   },
+  {
+    name: "0018_reseller.sql",
+    statements: [
+      `ALTER TABLE products ADD COLUMN reseller_price_idr INTEGER`,
+      `ALTER TABLE orders ADD COLUMN is_reseller INTEGER NOT NULL DEFAULT 0`,
+      `CREATE TABLE IF NOT EXISTS resellers (
+  id INTEGER PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  phone TEXT,
+  note TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+)`,
+      `CREATE INDEX IF NOT EXISTS idx_resellers_email_active ON resellers(email, is_active)`,
+    ],
+  },
+  {
+    name: "0019_enable_rls_resellers.sql",
+    postgresOnly: true,
+    statements: [`ALTER TABLE resellers ENABLE ROW LEVEL SECURITY`],
+  },
 ];

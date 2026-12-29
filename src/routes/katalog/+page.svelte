@@ -17,8 +17,14 @@
 	let sliderEl = $state<HTMLDivElement | null>(null);
 	let activeSlide = $state(0);
 	let sliderPaused = false;
-	const hasFirstPromo = $derived(Boolean(data.promo?.enabled));
-	const hasBundlingPromo = $derived(Boolean(data.bundlingPromo?.enabled));
+	const isReseller = $derived(Boolean(data.reseller));
+	const hasFirstPromo = $derived(!isReseller && Boolean(data.promo?.enabled));
+	const hasBundlingPromo = $derived(!isReseller && Boolean(data.bundlingPromo?.enabled));
+
+	async function keluarReseller(): Promise<void> {
+		await fetch('/api/otp/session', { method: 'DELETE' });
+		window.location.reload();
+	}
 	const bannerCount = $derived((hasFirstPromo ? 1 : 0) + (hasBundlingPromo ? 1 : 0));
 
 	onMount(() => {
@@ -91,6 +97,18 @@
 <Toast />
 
 <main class="wrap">
+	{#if data.reseller}
+		<div class="reseller-bar" role="status">
+			<div class="reseller-bar-copy">
+				<strong>Mode Reseller Aktif · {data.reseller.name}</strong>
+				<span>
+					Harga B2B diterapkan{#if (data.resellerMinSubtotalIdr ?? 0) > 0} · Min. belanja {formatRupiah(data.resellerMinSubtotalIdr ?? 0)}{/if}
+				</span>
+			</div>
+			<button type="button" class="reseller-exit" onclick={keluarReseller}>Keluar</button>
+		</div>
+	{/if}
+
 	{#if bannerCount > 0}
 		<section class="promo-wrap" aria-label="Promo KURMAPLUS">
 			<div
@@ -198,7 +216,14 @@
 					<div class="isi">
 						<h2>{kartu.productName}</h2>
 						<p class="ukuran">{formatWeight(kartu.weightGrams)}</p>
-						<p class="harga tabular">{formatRupiah(kartu.priceIdr)}</p>
+						{#if isReseller && kartu.resellerPriceIdr && kartu.resellerPriceIdr > 0}
+							<p class="harga tabular">
+								<span class="harga-coret">{formatRupiah(kartu.priceIdr)}</span>
+								<span class="harga-reseller">{formatRupiah(kartu.resellerPriceIdr)}</span>
+							</p>
+						{:else}
+							<p class="harga tabular">{formatRupiah(kartu.priceIdr)}</p>
+						{/if}
 						<p class="meta">
 							{#if kartu.sold > 0}
 								<span>Terjual {kartu.sold}</span>
@@ -589,6 +614,63 @@
 		font-size: 1rem;
 		font-weight: 700;
 		color: var(--rust);
+		display: flex;
+		align-items: baseline;
+		gap: 0.45rem;
+		flex-wrap: wrap;
+	}
+
+	.harga-coret {
+		font-size: 0.82rem;
+		font-weight: 500;
+		color: var(--redup);
+		text-decoration: line-through;
+	}
+
+	.harga-reseller {
+		color: var(--olive);
+		font-weight: 800;
+	}
+
+	.reseller-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		margin: 0 0 1rem;
+		padding: 0.75rem 1rem;
+		border-radius: var(--radius-m);
+		background: var(--olive);
+		color: var(--card);
+	}
+
+	.reseller-bar-copy {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		font-size: 0.82rem;
+	}
+
+	.reseller-bar-copy strong {
+		font-size: 0.9rem;
+	}
+
+	.reseller-bar-copy span {
+		opacity: 0.9;
+	}
+
+	.reseller-exit {
+		flex: none;
+		min-height: 36px;
+		padding: 0.35rem 0.8rem;
+		border-radius: 999px;
+		border: 1px solid rgba(255, 253, 248, 0.45);
+		background: transparent;
+		color: var(--card);
+		font-family: inherit;
+		font-size: 0.8rem;
+		font-weight: 700;
+		cursor: pointer;
 	}
 
 	.meta {
