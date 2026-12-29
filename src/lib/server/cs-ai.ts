@@ -57,8 +57,12 @@ export function buildStoreSystemPrompt(ctx: StorePublicContext): string {
 
   const promoLines: string[] = [];
   if (ctx.firstOrderPromo.enabled) {
+    const minText =
+      ctx.firstOrderPromo.minSubtotalIdr > 0
+        ? `, minimal belanja ${formatRupiah(ctx.firstOrderPromo.minSubtotalIdr)}`
+        : "";
     promoLines.push(
-      `- Promo Pemesan Pertama: diskon ${ctx.firstOrderPromo.percent}% (maks. ${formatRupiah(ctx.firstOrderPromo.maxDiscountIdr)}), klaim di Langkah 5 halaman checkout setelah verifikasi OTP email (1x per email/perangkat).`,
+      `- Promo Pemesan Pertama: diskon ${ctx.firstOrderPromo.percent}% (maks. ${formatRupiah(ctx.firstOrderPromo.maxDiscountIdr)})${minText}, klaim di Langkah 5 halaman checkout setelah verifikasi OTP email (1x per email/perangkat).`,
     );
   }
   if (ctx.bundlingPromo.enabled) {
@@ -126,8 +130,12 @@ function localPreviewReply(lastUserText: string, ctx: StorePublicContext): strin
   if (/promo|voucher|diskon|bundling/.test(q)) {
     const promos: string[] = [];
     if (ctx.firstOrderPromo.enabled) {
+      const minText =
+        ctx.firstOrderPromo.minSubtotalIdr > 0
+          ? `, min. belanja ${formatRupiah(ctx.firstOrderPromo.minSubtotalIdr)}`
+          : "";
       promos.push(
-        `Promo Pemesan Pertama ${ctx.firstOrderPromo.percent}% (maks. ${formatRupiah(ctx.firstOrderPromo.maxDiscountIdr)})`,
+        `Promo Pemesan Pertama ${ctx.firstOrderPromo.percent}% (maks. ${formatRupiah(ctx.firstOrderPromo.maxDiscountIdr)}${minText})`,
       );
     }
     if (ctx.bundlingPromo.enabled) {

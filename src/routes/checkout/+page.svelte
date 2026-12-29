@@ -127,8 +127,9 @@
 		reasonText: string;
 	}
 
+	const firstOrderMeetsMin = $derived(subtotal >= data.promo.minSubtotalIdr);
 	const rawFirstOrderSaving = $derived(
-		data.promo.enabled && subtotal > 0
+		data.promo.enabled && subtotal > 0 && firstOrderMeetsMin
 			? Math.min(
 					Math.floor((subtotal * data.promo.percent) / 100),
 					data.promo.maxDiscountIdr,
@@ -177,17 +178,22 @@
 	const allVouchers = $derived.by((): VoucherCard[] => {
 		const list: VoucherCard[] = [];
 		if (data.promo.enabled) {
-			const canClaimFirstOrder = promoActiveEligible && isEmailVerified;
+			const canClaimFirstOrder = promoActiveEligible && isEmailVerified && firstOrderMeetsMin;
 			let reasonText = '';
 			if (!promoActiveEligible) {
 				reasonText = 'Sudah pernah dipakai di email atau perangkat ini.';
 			} else if (!isEmailVerified) {
 				reasonText = 'Verifikasi email (OTP) di Langkah 1 untuk mengklaim voucher ini.';
+			} else if (!firstOrderMeetsMin) {
+				const kurang = Math.max(0, data.promo.minSubtotalIdr - subtotal);
+				reasonText = `Tambah belanja ${formatRupiah(kurang)} lagi (min. ${formatRupiah(data.promo.minSubtotalIdr)}).`;
 			}
+			const minPart =
+				data.promo.minSubtotalIdr > 0 ? ` · Min. ${formatRupiah(data.promo.minSubtotalIdr)}` : '';
 			list.push({
 				id: 'first_order',
 				title: 'Promo Pemesan Pertama',
-				desc: `Diskon ${data.promo.percent}% · Maks. ${formatRupiah(data.promo.maxDiscountIdr)}`,
+				desc: `Diskon ${data.promo.percent}% · Maks. ${formatRupiah(data.promo.maxDiscountIdr)}${minPart}`,
 				percent: data.promo.percent,
 				tone: 'rust',
 				eligible: canClaimFirstOrder,

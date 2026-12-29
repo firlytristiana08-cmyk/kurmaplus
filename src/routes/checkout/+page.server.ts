@@ -44,6 +44,7 @@ import { checkoutSchema, normalizePhone } from "#lib/server/validation";
 
 export interface CheckoutPromoView {
   enabled: boolean;
+  minSubtotalIdr: number;
   percent: number;
   maxDiscountIdr: number;
   eligible: boolean;
@@ -144,6 +145,7 @@ export const load = async ({ url, cookies, request }): Promise<CheckoutData> => 
     directMode: url.searchParams.has("beli"),
     promo: {
       enabled: promoConfig.enabled,
+      minSubtotalIdr: promoConfig.minSubtotalIdr,
       percent: promoConfig.percent,
       maxDiscountIdr: promoConfig.maxDiscountIdr,
       eligible: promoConfig.enabled && eligibility.eligible,

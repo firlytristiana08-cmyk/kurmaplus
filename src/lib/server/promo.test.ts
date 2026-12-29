@@ -29,18 +29,28 @@ describe("promo pemesan pertama", () => {
     ).toBe(false);
   });
 
-  it("menghitung diskon % dengan batas potongan maksimal", () => {
+  it("menghitung diskon % dengan batas potongan maksimal dan minimal belanja default Rp90.000", () => {
     const config = promoConfigFromSettings({
       first_order_promo_enabled: "1",
       first_order_promo_percent: "50",
-      first_order_promo_max_idr: "15000",
+      first_order_promo_max_idr: "25000",
     });
     expect(config.enabled).toBe(true);
-    expect(calculateFirstOrderDiscount(20_000, config)).toBe(10_000);
-    expect(calculateFirstOrderDiscount(35_000, config)).toBe(15_000);
-    expect(calculateFirstOrderDiscount(65_000, config)).toBe(15_000);
-    expect(calculateFirstOrderDiscount(180_000, config)).toBe(15_000);
+    expect(config.minSubtotalIdr).toBe(90_000);
+    expect(calculateFirstOrderDiscount(45_000, config)).toBe(0);
+    expect(calculateFirstOrderDiscount(89_999, config)).toBe(0);
+    expect(calculateFirstOrderDiscount(90_000, config)).toBe(25_000);
+    expect(calculateFirstOrderDiscount(180_000, config)).toBe(25_000);
     expect(promoLabelOf(config)).toContain("50%");
+
+    const noMinConfig = promoConfigFromSettings({
+      first_order_promo_enabled: "1",
+      first_order_promo_min_subtotal_idr: "0",
+      first_order_promo_percent: "50",
+      first_order_promo_max_idr: "15000",
+    });
+    expect(calculateFirstOrderDiscount(20_000, noMinConfig)).toBe(10_000);
+    expect(calculateFirstOrderDiscount(35_000, noMinConfig)).toBe(15_000);
   });
 
   it("menyesuaikan line_items DOKU agar total sama dengan total setelah diskon", () => {

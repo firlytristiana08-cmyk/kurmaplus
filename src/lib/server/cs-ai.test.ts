@@ -20,7 +20,7 @@ const sampleContext: StorePublicContext = {
       description: "Lembut dan manis legit.",
     },
   ],
-  firstOrderPromo: { enabled: true, percent: 50, maxDiscountIdr: 15_000 },
+  firstOrderPromo: { enabled: true, minSubtotalIdr: 90_000, percent: 50, maxDiscountIdr: 15_000 },
   bundlingPromo: { enabled: true, minSubtotalIdr: 150_000, percent: 10, maxDiscountIdr: 20_000 },
 };
 

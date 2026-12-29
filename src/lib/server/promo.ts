@@ -2,6 +2,7 @@ import { formatRupiah } from "#lib/format";
 
 export interface FirstOrderPromoConfig {
   enabled: boolean;
+  minSubtotalIdr: number;
   percent: number;
   maxDiscountIdr: number;
 }
@@ -35,10 +36,12 @@ function parseNonNegativeInt(raw: string | undefined, fallback: string): number 
 
 export function promoConfigFromSettings(settings: Record<string, string>): FirstOrderPromoConfig {
   const enabled = settings.first_order_promo_enabled === "1";
+  const minSubtotalIdr = parseNonNegativeInt(settings.first_order_promo_min_subtotal_idr, "90000");
   const percent = parsePercent(settings.first_order_promo_percent, "50");
   const maxDiscountIdr = parseNonNegativeInt(settings.first_order_promo_max_idr, "0");
   return {
     enabled: enabled && percent > 0 && maxDiscountIdr > 0,
+    minSubtotalIdr,
     percent,
     maxDiscountIdr,
   };
@@ -73,7 +76,7 @@ export function calculateFirstOrderDiscount(
   subtotalIdr: number,
   config: FirstOrderPromoConfig,
 ): number {
-  if (!config.enabled) return 0;
+  if (!config.enabled || subtotalIdr < config.minSubtotalIdr) return 0;
   return calculateCappedDiscount(subtotalIdr, config.percent, config.maxDiscountIdr);
 }
 

@@ -97,6 +97,16 @@
 				</select>
 			</div>
 			<div class="field">
+				<label for="first_order_promo_min_subtotal_idr">Minimal belanja (Rp)</label>
+				<input
+					id="first_order_promo_min_subtotal_idr"
+					name="first_order_promo_min_subtotal_idr"
+					type="text"
+					inputmode="numeric"
+					value={s.first_order_promo_min_subtotal_idr ?? '90000'}
+				/>
+			</div>
+			<div class="field">
 				<label for="first_order_promo_percent">Persentase diskon (%)</label>
 				<input
 					id="first_order_promo_percent"

@@ -139,7 +139,7 @@ describe("db: stok, pembayaran, kedaluwarsa (BR-09, BR-11..BR-13, FR-09..FR-13)"
   });
 
   it("promo pemesan pertama hanya berlaku 1x per nomor WA, device, dan IP 24 jam", async () => {
-    const promoConfig = { enabled: true, percent: 50, maxDiscountIdr: 15_000 };
+    const promoConfig = { enabled: true, minSubtotalIdr: 0, percent: 50, maxDiscountIdr: 15_000 };
     const baseInput = {
       customerName: "Pembeli Promo",
       address: "Jalan Promo No. 1",

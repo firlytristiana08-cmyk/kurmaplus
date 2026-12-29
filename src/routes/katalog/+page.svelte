@@ -117,6 +117,9 @@
 							</div>
 							<h2>Pesanan pertamamu jadi lebih hemat</h2>
 							<p>
+								{#if data.promo.minSubtotalIdr > 0}
+									Min. belanja <strong>{formatRupiah(data.promo.minSubtotalIdr)}</strong> ·
+								{/if}
 								Potongan s.d. <strong>{formatRupiah(data.promo.maxDiscountIdr)}</strong>
 							</p>
 						</div>

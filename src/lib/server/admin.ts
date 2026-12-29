@@ -870,6 +870,7 @@ export const SETTING_KEYS = [
   "payment_timeout_minutes",
   "daily_capacity",
   "first_order_promo_enabled",
+  "first_order_promo_min_subtotal_idr",
   "first_order_promo_percent",
   "first_order_promo_max_idr",
   "bundling_promo_enabled",
@@ -952,6 +953,7 @@ export function validateSettings(patch: Record<string, string>): string | null {
         }
         break;
       }
+      case "first_order_promo_min_subtotal_idr":
       case "first_order_promo_max_idr":
       case "bundling_promo_min_subtotal_idr":
       case "bundling_promo_max_idr":

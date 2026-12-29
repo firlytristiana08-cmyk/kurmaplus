@@ -37,6 +37,8 @@ export const actions: Actions = {
       daily_capacity: String(form.get("daily_capacity") ?? "").trim(),
       first_order_promo_enabled:
         String(form.get("first_order_promo_enabled") ?? "0") === "1" ? "1" : "0",
+      first_order_promo_min_subtotal_idr:
+        String(form.get("first_order_promo_min_subtotal_idr") ?? "90000").trim() || "0",
       first_order_promo_percent: String(form.get("first_order_promo_percent") ?? "50").trim(),
       first_order_promo_max_idr: String(form.get("first_order_promo_max_idr") ?? "0").trim() || "0",
       bundling_promo_enabled: String(form.get("bundling_promo_enabled") ?? "0") === "1" ? "1" : "0",
