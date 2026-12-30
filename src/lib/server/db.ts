@@ -590,8 +590,8 @@ export function effectiveUnitPrice(
 }
 
 export function resellerMinSubtotalFromSettings(settings: Record<string, string>): number {
-  const n = Number(settings.reseller_min_subtotal_idr ?? "1000000");
-  return Number.isInteger(n) && n >= 0 ? n : 1_000_000;
+  const n = Number(settings.reseller_min_subtotal_idr ?? "0");
+  return Number.isInteger(n) && n >= 0 ? n : 0;
 }
 
 export async function findActiveResellerByEmail(email: string): Promise<ResellerView | null> {

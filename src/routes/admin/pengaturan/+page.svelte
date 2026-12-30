@@ -187,7 +187,7 @@
 					name="reseller_min_subtotal_idr"
 					type="text"
 					inputmode="numeric"
-					value={s.reseller_min_subtotal_idr ?? '1000000'}
+					value={s.reseller_min_subtotal_idr ?? '0'}
 				/>
 			</div>
 		</div>

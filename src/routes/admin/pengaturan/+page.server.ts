@@ -47,7 +47,7 @@ export const actions: Actions = {
       bundling_promo_percent: String(form.get("bundling_promo_percent") ?? "10").trim(),
       bundling_promo_max_idr: String(form.get("bundling_promo_max_idr") ?? "0").trim() || "0",
       reseller_min_subtotal_idr:
-        String(form.get("reseller_min_subtotal_idr") ?? "1000000").trim() || "0",
+        String(form.get("reseller_min_subtotal_idr") ?? "0").trim() || "0",
       wa_templates: JSON.stringify({
         konfirmasi: String(form.get("wa_konfirmasi") ?? "").trim(),
         tagih_ongkir: String(form.get("wa_tagih") ?? "").trim(),

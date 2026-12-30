@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import BackLink from '#lib/components/BackLink.svelte';
-	import { formatRupiah } from '#lib/format';
 
 	let { data } = $props();
 
@@ -89,14 +88,8 @@
 		{#if data.reseller}
 			<p class="res-desc">
 				Anda sedang masuk sebagai <strong>{data.reseller.name}</strong> ({data.reseller.email}).
-				Seluruh katalog dan checkout otomatis memakai <strong>Harga Reseller B2B</strong>.
+				Seluruh katalog dan checkout otomatis memakai <strong>Harga Reseller</strong>.
 			</p>
-			{#if data.minSubtotalIdr > 0}
-				<p class="res-note">
-					Minimal belanja reseller: <strong>{formatRupiah(data.minSubtotalIdr)}</strong> (tanpa voucher
-					promo retail).
-				</p>
-			{/if}
 			<div class="res-actions">
 				<a class="res-btn-primary" href="/katalog">Buka Katalog Reseller →</a>
 				<button class="res-btn-ghost" type="button" disabled={busy} onclick={logoutReseller}>

@@ -101,9 +101,6 @@
 		<div class="reseller-bar" role="status">
 			<div class="reseller-bar-copy">
 				<strong>Mode Reseller Aktif · {data.reseller.name}</strong>
-				<span>
-					Harga B2B diterapkan{#if (data.resellerMinSubtotalIdr ?? 0) > 0} · Min. belanja {formatRupiah(data.resellerMinSubtotalIdr ?? 0)}{/if}
-				</span>
 			</div>
 			<button type="button" class="reseller-exit" onclick={keluarReseller}>Keluar</button>
 		</div>
@@ -653,10 +650,6 @@
 
 	.reseller-bar-copy strong {
 		font-size: 0.9rem;
-	}
-
-	.reseller-bar-copy span {
-		opacity: 0.9;
 	}
 
 	.reseller-exit {
