@@ -48,7 +48,7 @@
 					{#if !product.is_active}<span class="badge badge-off">Nonaktif</span>{/if}
 				</div>
 				<div class="row-l2 tabular">
-					{formatWeight(product.weight_grams)} · {formatRupiah(product.price_idr)} · stok {product.stock}
+					{formatWeight(product.weight_grams)} · {formatRupiah(product.price_idr)}{#if product.reseller_price_idr} · Reseller {formatRupiah(product.reseller_price_idr)}{/if} · stok {product.stock}
 					{#if product.stock < data.threshold}<span class="badge badge-alert">Stok menipis</span>{/if}
 				</div>
 			</div>

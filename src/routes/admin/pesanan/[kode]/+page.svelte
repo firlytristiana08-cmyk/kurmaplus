@@ -133,6 +133,9 @@
 	<header class="admin-head">
 		<h1>Pesanan {order.code}</h1>
 		<p class="row-l1 head-meta">
+			{#if order.isReseller}
+				<span class="badge badge-ok">Reseller B2B</span>
+			{/if}
 			<StatusBadge status={order.status} />
 			<span class="muted">Dibuat {formatDateTimeId(order.createdAt)}</span>
 		</p>

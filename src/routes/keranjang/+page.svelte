@@ -41,16 +41,22 @@
 		slug: string;
 	}
 
+	const isReseller = $derived(Boolean(data.reseller));
+
 	const rows = $derived.by((): CartRow[] => {
 		const found: CartRow[] = [];
 		for (const item of cart.items) {
 			const product = data.products.find((candidate) => candidate.id === item.productId);
 			if (product) {
+				const unitPrice =
+					isReseller && product.resellerPriceIdr && product.resellerPriceIdr > 0
+						? product.resellerPriceIdr
+						: product.priceIdr;
 				found.push({
 					item,
 					name: product.name,
 					weightGrams: product.weightGrams,
-					priceIdr: product.priceIdr,
+					priceIdr: unitPrice,
 					stock: product.stock,
 					photo: product.photos[0]?.src ?? null,
 					slug: product.slug
@@ -73,6 +79,11 @@
 
 <main class="wrap">
 	<h1>Keranjang</h1>
+	{#if data.reseller}
+		<p class="reseller-note" role="status">
+			Mode Reseller Aktif · <strong>{data.reseller.name}</strong>
+		</p>
+	{/if}
 
 	{#if rows.length === 0}
 		<p class="muted">Keranjang masih kosong.</p>
@@ -191,6 +202,15 @@
 		.cart-row {
 			animation: none;
 		}
+	}
+
+	.reseller-note {
+		margin: -0.25rem 0 1rem;
+		padding: 0.6rem 0.9rem;
+		border-radius: var(--radius-m);
+		background: var(--olive);
+		color: var(--card);
+		font-size: 0.85rem;
 	}
 
 	.thumb {

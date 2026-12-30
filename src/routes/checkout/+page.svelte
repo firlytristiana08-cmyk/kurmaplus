@@ -385,6 +385,7 @@
 	async function resetVerifiedEmail(): Promise<void> {
 		await fetch('/api/otp/session', { method: 'DELETE' }).catch(() => {});
 		verifiedEmail = null;
+		activeReseller = null;
 		otpStep = 'idle';
 		otpCode = '';
 		otpError = '';
@@ -518,8 +519,9 @@
 		lngValue = draft.lng;
 		pinSet = draft.pin && Boolean(draft.lat && draft.lng);
 		appliedVoucherId =
-			(draft.voucher === 'first_order' && data.promo.enabled && data.promo.eligible) ||
-			(draft.voucher === 'bundling' && data.bundlingPromo.enabled)
+			!data.reseller &&
+			((draft.voucher === 'first_order' && data.promo.enabled && data.promo.eligible) ||
+				(draft.voucher === 'bundling' && data.bundlingPromo.enabled))
 				? draft.voucher
 				: '';
 		return true;
@@ -573,8 +575,14 @@
 		} else {
 			restoreDraft();
 			untrack(() => {
+				if (data.verifiedEmail && (!emailValue.trim() || data.reseller)) {
+					emailValue = data.verifiedEmail;
+				}
 				if (data.verifiedProfile && !nameValue.trim() && !addressValue.trim()) {
 					applyCustomerProfile(data.verifiedProfile, false);
+				}
+				if (data.reseller && !nameValue.trim()) {
+					nameValue = data.reseller.name;
 				}
 			});
 		}
@@ -914,7 +922,9 @@
 				<div class="wa-otp-box">
 					{#if isEmailVerified}
 						<div class="wa-otp-verified">
-							<span class="badge badge-ok">Email terverifikasi</span>
+							<span class="badge badge-ok">
+								{isResellerMode ? 'Email terverifikasi · Reseller' : 'Email terverifikasi'}
+							</span>
 							<button type="button" class="wa-otp-link" onclick={resetVerifiedEmail}>
 								Ganti email
 							</button>

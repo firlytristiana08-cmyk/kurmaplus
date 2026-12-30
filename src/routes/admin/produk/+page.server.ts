@@ -14,11 +14,12 @@ export const load: PageServerLoad = async ({ cookies }) => {
     name: string;
     weight_grams: number;
     price_idr: number;
+    reseller_price_idr: number | null;
     stock: number;
     is_active: number;
     is_best_seller: number;
   }>(
-    "SELECT id, name, weight_grams, price_idr, stock, is_active, is_best_seller FROM products ORDER BY sort_order, id",
+    "SELECT id, name, weight_grams, price_idr, reseller_price_idr, stock, is_active, is_best_seller FROM products ORDER BY sort_order, id",
   );
   const photos = await db.all<{ id: number; product_id: number }>(
     "SELECT id, product_id FROM product_photos ORDER BY product_id, sort_order, id",
